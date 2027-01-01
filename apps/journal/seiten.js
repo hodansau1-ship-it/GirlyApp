@@ -22,14 +22,14 @@ const ecken = (a, b) => [[a, 15, -6], [b, 91, 6]].filter(x => x[0]).map(([id, x,
 export const VORLAGEN = [
   ['hantel', 'Workout', 'Jahresraster: Trainingstage und Ruhetage', () => ({ typ: 'jahr', titel: 'Workout Tracker', stil: 'bauchig', punkte: punkte(['Trainingstag', 'gruen'], ['Ruhetag', 'orange']), sticker: ecken('hantel', 'turnschuh') })],
   ['wolke', 'Ängste', 'Jahresraster: jeder Tag von „keine“ bis „sehr stark“', () => ({ typ: 'jahr', titel: 'Angst Tracker', stil: 'schatten', punkte: punkte(['Keine', 'blassrosa'], ['Leicht', 'beere'], ['Mittel', 'hellblau'], ['Stark', 'oliv'], ['Sehr stark', 'gelb']), sticker: ecken('wolke', 'sonne') })],
-  ['kuerbis', 'Gewohnheiten', 'Monat für Monat abhaken, was du geschafft hast', () => ({ typ: 'gewohnheit', titel: 'Habit Tracker', stil: 'lettering', punkte: punkte(...['Spazieren', 'Workout', 'Kräutertee', '2 Liter Wasser', 'Meditieren', 'Aufräumen'].map(n => [n, 'beere'])), sticker: ecken('kuerbis', 'fledermaus') })],
+  ['kuerbis', 'Gewohnheiten', 'Monat für Monat abhaken, was du geschafft hast', () => ({ typ: 'gewohnheit', titel: 'Habit Tracker', stil: 'lettering', punkte: punkte(...['Spazieren', 'Workout', 'Kräutertee', '2 Liter Wasser', 'Meditieren', 'Aufräumen'].map((n, i) => [n, ['gruen', 'flieder', 'oliv', 'blau', 'orange', 'rosa'][i]])), sticker: ecken('kuerbis', 'fledermaus') })],
   ['blume', 'Gewicht', 'Meilensteine: in kleinen Schritten zum Ziel', () => ({ typ: 'meilen', titel: 'Weight Loss Tracker', stil: 'lettering', start: '', ziel: '', schritt: 1, einheit: 'kg', sticker: ecken('blume', 'apfel') })],
   ['schwein', 'Sparen', 'Meilensteine: Schritt für Schritt zum Sparziel', () => ({ typ: 'meilen', titel: 'Mein Sparziel', stil: 'lettering', start: 0, ziel: 1000, schritt: 50, einheit: '€', sticker: ecken('schwein', 'muenzen') })],
   ['turnschuh', 'Laufen', 'Meilensteine: Kilometer sammeln', () => ({ typ: 'meilen', titel: 'Lauf Tracker', stil: 'bauchig', start: 0, ziel: 100, schritt: 5, einheit: 'km', sticker: ecken('turnschuh', 'pokal') })],
 ];
 export const LEERE = [
   ['jahr', 'Eigenes Jahresraster', 'Zwölf Monate, eigene Farben und Bedeutungen', () => ({ typ: 'jahr', titel: '', stil: 'lettering', punkte: punkte(['', 'gruen'], ['', 'orange']), sticker: [] })],
-  ['gewohnheit', 'Eigene Gewohnheiten', 'Beliebige Zeilen zum täglichen Abhaken', () => ({ typ: 'gewohnheit', titel: '', stil: 'lettering', punkte: punkte(['', 'beere'], ['', 'beere'], ['', 'beere']), sticker: [] })],
+  ['gewohnheit', 'Eigene Gewohnheiten', 'Beliebige Zeilen zum täglichen Abhaken', () => ({ typ: 'gewohnheit', titel: '', stil: 'lettering', punkte: punkte(['', 'rosa'], ['', 'gruen'], ['', 'flieder']), sticker: [] })],
   ['meilen', 'Eigene Meilensteine', 'Von einer Zahl zur anderen, aufwärts oder abwärts', () => ({ typ: 'meilen', titel: '', stil: 'lettering', start: '', ziel: '', schritt: '', einheit: '', sticker: [] })],
   ['leer', 'Freie Seite', 'Platz für Text, Listen und Sticker', () => ({ typ: 'leer', titel: '', stil: 'lettering', text: '', punkte: [], sticker: [] })],
 ];
