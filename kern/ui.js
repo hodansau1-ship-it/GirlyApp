@@ -21,7 +21,19 @@ export const parts = s => s.split('-').map(Number), utc = s => { const [y, m, d]
 export const daysIn = (y, m) => new Date(y, m, 0).getDate(), long = s => { const [y, m, d] = parts(s); return `${d}. ${MON[m - 1]} ${y}`; }, wday = s => DAYS[(utc(s) + 4) % 7];
 export const mins = s => `${Math.floor(Math.round(s) / 60)}:${z(Math.round(s) % 60)}`, mb = b => b > 1e9 ? `${(b / 1e9).toFixed(1).replace('.', ',')} GB` : `${Math.max(b ? 1 : 0, Math.round(b / 1e6))} MB`;
 let tt; export const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 3200); };
-export function layer(html, cls = 'layer', label = '') { const d = document.createElement('div'); d.className = cls; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); if (label) d.setAttribute('aria-label', label); d.innerHTML = html; $('#layers').append(d); return d; }
+export function layer(html, cls = 'layer', label = '') { const d = document.createElement('div'); d.className = cls; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); if (label) d.setAttribute('aria-label', label); d.innerHTML = html; $('#layers').append(d); ziehen(d); return d; }
+// Fenster von unten lassen sich am oberen Rand nach unten wegziehen. Das wirkt wie ein Tippen auf ihren eigenen Schließen-Knopf, samt Rückfrage.
+const ZU = '[data-x],[data-zu],[data-a=zu],[data-n]';
+function ziehen(l) {
+  const griff = () => { const b = $('.sheet', l); b?.classList.toggle('ziehbar', !!$(ZU, b)); }; griff(); new MutationObserver(griff).observe(l, { childList: true });
+  let s = null, y = 0, dy = 0;
+  l.addEventListener('touchstart', e => { const b = e.target.closest?.('.sheet'); s = null; if (!b?.matches('.ziehbar') || e.touches.length > 1 || b.scrollTop > 0 || e.touches[0].clientY - b.getBoundingClientRect().top > 76) return; s = b; y = e.touches[0].clientY; dy = 0; s.style.transition = 'none'; }, { passive: true });
+  l.addEventListener('touchmove', e => { if (!s) return; dy = Math.max(0, e.touches[0].clientY - y); if (dy > 4 && e.cancelable) e.preventDefault(); s.style.transform = dy > 4 ? `translateY(${dy}px)` : ''; }, { passive: false });
+  const los = e => { if (!s) return; const b = s; s = null; b.style.transition = 'transform .2s'; b.style.transform = ''; if (e.type === 'touchend' && dy > 90) $(ZU, b)?.click(); };
+  l.addEventListener('touchend', los); l.addEventListener('touchcancel', los);
+}
+// Ohne diesen Empfänger zeigt Safari beim Antippen keine Rückmeldung (:active).
+document.addEventListener('touchstart', () => {}, { passive: true });
 export const ask = ({ title, text = '', ok, no = 'Abbrechen', danger }) => new Promise(res => {
   const l = layer(`<div class="sheet"><h2>${esc(title)}</h2><p class="soft" style="margin-top:8px">${esc(text)}</p><div class="stack"><button class="btn ${danger ? 'danger' : 'main'}" data-y>${esc(ok)}</button>${no ? `<button class="btn" data-n>${esc(no)}</button>` : ''}</div></div>`, 'layer', title);
   const end = v => { l.remove(); res(v); }; $('[data-y]', l).onclick = () => end(true); if (no) $('[data-n]', l).onclick = () => end(false); l.onclick = e => { if (e.target === l && no) end(false); };

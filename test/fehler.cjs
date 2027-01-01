@@ -46,7 +46,7 @@ run('PIN vergessen nach Fehlversuchen',async p=>{
   await tab(p,'mehr');await E(p,'pin');await pin('1234');await pin('1234');await p.click('.layer .btn');await p.reload();await p.waitForSelector('.lock');for(let i=0;i<5;i++){await pin('0000');await p.clock.runFor(10)}
   await p.click('.lock [data-c]');ok('PIN vergessen nach Fehlversuchen',await p.locator('.layer input').count()===1)}),
 run('Feldwechsel behält die Eingabe',async p=>{
-  await tab(p,'film');await p.click('[data-film=title]');await p.keyboard.type('Sommer');await p.click('[data-film=outro]');await p.clock.runFor(1000);await p.waitForTimeout(200);ok('Feldwechsel behält die Eingabe',await p.evaluate(()=>document.activeElement?.dataset?.film==='outro'));
+  await tab(p,'film');await p.click('#mehrfilm summary');await p.click('[data-film=title]');await p.keyboard.type('Sommer');await p.click('[data-film=outro]');await p.clock.runFor(1000);await p.waitForTimeout(200);ok('Feldwechsel behält die Eingabe',await p.evaluate(()=>document.activeElement?.dataset?.film==='outro'));
   await p.fill('[data-range=from]','2027-01-05').catch(()=>{});await p.click('[data-k=frei]');await p.clock.runFor(500);await p.focus('[data-range=from]');await p.evaluate(()=>{const i=document.querySelector('[data-range=from]');i.value='2027-01-05';i.dispatchEvent(new Event('change',{bubbles:true}))});await p.clock.runFor(1000);await p.waitForTimeout(200);
   ok('Datumsauswahl bleibt offen',await p.evaluate(()=>document.activeElement?.dataset?.range==='from'))}),
 run('Fertiger Film nach Absturz',async p=>{
