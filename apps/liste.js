@@ -2,4 +2,5 @@
 import meinJahr from './mein-jahr/kachel.js';
 import journal from './journal/kachel.js';
 import bingo from './bingo/kachel.js';
-export default [meinJahr, journal, bingo];
+import dankbarkeit from './dankbarkeit/kachel.js';
+export default [meinJahr, journal, bingo, dankbarkeit];

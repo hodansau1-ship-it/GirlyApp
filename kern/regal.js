@@ -10,6 +10,6 @@ export function bretter(liste) {
 // liste: [{ id, name, text, ding, foto }]
 export function regal(liste) {
   let pflanze = PFLANZE; const platz = a => { if (!a) { const p = pflanze; pflanze = ''; return `<div class="platz"><span class="ding">${p}</span></div>`; }
-    return `<button class="kachel ${a.foto ? 'foto' : ''}" data-app="${a.id}"><span class="ding">${a.ding}</span><b>${esc(a.name)}</b><small>${esc(a.text)}</small></button>`; };
+    return `<button class="kachel ${a.foto ? 'foto' : ''}" data-app="${a.id}"><span class="ding">${a.ding}</span><b ${a.name.length > 15 ? 'class="lang"' : ''}>${esc(a.name)}</b><small>${esc(a.text)}</small></button>`; };
   return `<div class="kacheln ${liste.length > 5 ? 'eng' : ''}">${bretter(liste).map(r => `<div class="brett" style="--je:${r.length}">${r.map(platz).join('')}</div>`).join('')}</div>`;
 }

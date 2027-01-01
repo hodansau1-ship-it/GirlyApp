@@ -1,6 +1,6 @@
 # GirlyApp
 
-Eine private Web-App mit mehreren kleinen Apps unter einer Startseite: „Mein Jahr“ (Foto- und Videotagebuch mit Jahresfilm), „Bingo“ (eigene Karten zum Ausmalen) und „Journal“ (Ringbuch mit Kalendern und Trackern).
+Eine private Web-App mit mehreren kleinen Apps unter einer Startseite: „Mein Jahr“ (Foto- und Videotagebuch mit Jahresfilm), „Bingo“ (eigene Karten zum Ausmalen) „Journal“ (Ringbuch mit Kalendern und Trackern) und „Dankbarkeitstagebuch“ (jeden Tag ein Satz, eine Seite je Monat).
 
 Alle Inhalte bleiben auf dem eigenen Gerät. In diesem Verzeichnis liegt nur die leere App.
 
@@ -60,7 +60,7 @@ export default {
 
 ## Tests
 
-`node test/huelle.cjs`, `node test/app.cjs`, `node test/neu.cjs`, `node test/fehler.cjs`, `node test/pwa.cjs`, `node test/anfang.cjs`, `python3 test/wk.py test/wk-app.js` (WebKit). Einige brauchen die Fassung 1.4 in `/tmp/alt`: `git archive --prefix=alt/ 167877b | tar -x -C /tmp`.
+`node test/huelle.cjs`, `node test/dankbarkeit.cjs`, `node test/app.cjs`, `node test/neu.cjs`, `node test/fehler.cjs`, `node test/pwa.cjs`, `node test/anfang.cjs`, `python3 test/wk.py test/wk-app.js` (WebKit). Einige brauchen die Fassung 1.4 in `/tmp/alt`: `git archive --prefix=alt/ 167877b | tar -x -C /tmp`.
 
 ## Lizenzen
 

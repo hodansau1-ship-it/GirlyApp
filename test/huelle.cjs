@@ -15,7 +15,7 @@ const seed=p=>p.evaluate(async()=>(await import('./test/seed.js')).seed()),sp=(p
 const laden=async(p,sel='[data-y]')=>{const[d]=await Promise.all([p.waitForEvent('download'),p.click(sel)]);return d};
 await Promise.all([
 run('Öffnen und Zurück',async p=>{
-  await p.waitForSelector('.kacheln');ok('Startseite',(await p.locator('.kachel b').allInnerTexts()).join()==='Mein Jahr,Journal,Bingo'&&(await p.innerText('h1')).includes('Test')&&await p.locator('#kopf').isHidden());
+  await p.waitForSelector('.kacheln');ok('Startseite',(await p.locator('.kachel b').allInnerTexts()).join()==='Mein Jahr,Journal,Bingo,Dankbarkeitstagebuch'&&(await p.innerText('h1')).includes('Test')&&await p.locator('#kopf').isHidden());
   await seed(p);await p.reload();await p.waitForSelector('.kachel.foto');ok('Kachel zeigt letztes Foto',await p.locator('.kachel.foto img').evaluate(i=>i.decode().then(()=>i.naturalWidth>0)));
   await p.click('[data-app=mein-jahr]');await p.waitForSelector('.ring');ok('Mein Jahr in derselben App',await p.evaluate(()=>location.hash==='#mein-jahr'&&document.title==='Mein Jahr'));
   await p.reload();await p.waitForSelector('.ring');ok('Neuladen bleibt in der App',1);
@@ -56,7 +56,7 @@ run('Umstieg von 1.4',async(p,o)=>{
   await p.click('[data-act=backup]');const d=await laden(p);await d.saveAs('/tmp/h-14.zip');
   o.root=neu;await p.evaluate(async()=>(await navigator.serviceWorker.getRegistration()).update());await p.waitForSelector('text=Neue Fassung');await Promise.all([p.waitForEvent('load'),p.click('[data-y]')]);await p.waitForSelector('.lock');ok('PIN gilt weiter',await p.locator('.kacheln').count()===0);await pin('1234');await p.waitForSelector('.kachel.foto');
   ok('Name und Farben übernommen',(await p.innerText('h1')).includes('Liebste')&&await p.evaluate(()=>document.documentElement.dataset.scheme==='karamell')&&(await p.innerText('.kachel b >> nth=0'))==='Unser Jahr'&&!await p.locator('.welcome').count());
-  ok('Alter Zwischenspeicher entfernt',(await p.evaluate(()=>caches.keys())).join()==='girlyapp-2.0.0');await p.click('[data-app=mein-jahr]');await p.waitForSelector('.ring');ok('30 Erinnerungen',await p.innerText('.ring b')==='30');await tab(p,'mehr');ok('Uhrzeit bleibt',await p.inputValue('[data-set=time]')==='21:30');await einst(p);ok('Letztes Backup bekannt',/Zuletzt am 3\. Februar/.test(await p.innerText('.seite')));
+  ok('Alter Zwischenspeicher entfernt',(await p.evaluate(()=>caches.keys())).join()==='girlyapp-2.1.0');await p.click('[data-app=mein-jahr]');await p.waitForSelector('.ring');ok('30 Erinnerungen',await p.innerText('.ring b')==='30');await tab(p,'mehr');ok('Uhrzeit bleibt',await p.inputValue('[data-set=time]')==='21:30');await einst(p);ok('Letztes Backup bekannt',/Zuletzt am 3\. Februar/.test(await p.innerText('.seite')));
   await E(p,'wipe');await p.click('[data-y]');await p.click('[data-y]');await p.click('.welcome .main');await p.waitForSelector('.ring');await p.setInputFiles('#pick-backup','/tmp/h-14.zip');await p.waitForSelector('text=/30 Erinnerungen gefunden, 30 davon/');await p.click('[data-y]');await p.waitForFunction(()=>document.querySelector('.ring b')?.textContent==='30');ok('Backup aus 1.4 eingelesen',(await p.innerText('.today h1')).includes('Liebste')&&await p.evaluate(()=>document.documentElement.dataset.scheme==='karamell'))},{root:'/tmp/alt'}),
 ]);
 console.log(bad?bad+' Fehler':'alles ok');await b.close();process.exit(bad?1:0)})();process.on('unhandledRejection',e=>{console.log('ABBRUCH',e.message.slice(0,700));process.exit(1)});
