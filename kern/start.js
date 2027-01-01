@@ -60,7 +60,7 @@ export async function sichern() { if (await backup()) await neu(); $('.seite')?.
 // ---------- Gemeinsame Einstellungen ----------
 export function einstellungen() {
   if ($('.seite')) return; const l = layer('', 'seite', 'Einstellungen'); let geaendert = false;
-  const opt = (k, t, o) => `<div class="wahl" role="group" aria-label="${t}"><span>${t}</span><div>${o.map(([v, x]) => `<button data-g="${k}" data-v="${v}" aria-pressed="${G[k] === v}">${k === 'scheme' ? `<i class="probe ${v}"></i>` : ''}${x}</button>`).join('')}</div></div>`, act = (a, i, t, sub = '') => `<button class="row" data-act="${a}">${ic(i)}<span>${t}${sub ? `<small>${sub}</small>` : ''}</span>${ic('right')}</button>`;
+  const opt = (k, t, o) => `<div class="auswahl" role="group" aria-label="${t}"><span>${t}</span><div>${o.map(([v, x]) => `<button data-g="${k}" data-v="${v}" aria-pressed="${G[k] === v}">${k === 'scheme' ? `<i class="probe ${v}"></i>` : ''}${x}</button>`).join('')}</div></div>`, act = (a, i, t, sub = '') => `<button class="row" data-act="${a}">${ic(i)}<span>${t}${sub ? `<small>${sub}</small>` : ''}</span>${ic('right')}</button>`;
   l.malen = () => {
     const y = l.scrollTop;
     l.innerHTML = `<div class="page"><div class="bar"><h1>Einstellungen</h1><button class="round" data-zu aria-label="Schließen">${ic('x')}</button></div><h2 class="sec">Persönlich</h2><div class="card list"><label class="row"><span>Dein Name</span><input type="text" data-g="name" maxlength="30" placeholder="Name" value="${esc(G.name)}"></label></div>
