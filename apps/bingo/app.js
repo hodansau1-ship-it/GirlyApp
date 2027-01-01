@@ -24,7 +24,7 @@ function karte(still) {
   const k = offen;
   root.innerHTML = `<main><div class="page eine ${schreiben ? 'schreibt' : ''}" ${still ? 'style="animation:none"' : ''}><div class="bar"><button class="alle" data-alle>${ic('left')}Alle Karten</button><button class="aendern" data-form>${ic('pen')}Bearbeiten</button></div>${blatt(k)}
     <div class="leiste"><p class="stand" role="status"></p>${schreiben && k.felder.some(f => !f.t) ? '<button class="btn fuellen" data-fuellen>Leere Felder mit Ideen füllen</button>' : ''}<div class="seg"><button data-modus="" aria-pressed="${!schreiben}">Abhaken</button><button data-modus="1" aria-pressed="${schreiben}">Beschriften</button></div></div></div></main>`;
-  $('main', root).scrollTop = y; standText(); einpassen(root);
+  const halten = () => { const m = $('main', root); if (y && offen === k && m) m.scrollTop = y; }; standText(); einpassen(root); halten(); if (y) requestAnimationFrame(halten);
   waechter?.disconnect(); let breite = 0; waechter = new ResizeObserver(([e]) => { const b = Math.round(e.contentRect.width); if (breite && b !== breite) einpassen(root); breite = b; }); waechter.observe($('.raster', root));
 }
 const standText = () => { const k = offen, leer = k.felder.filter(f => !f.t).length; $('.stand', root).textContent = schreiben ? (leer ? `Tippe auf ein Feld und schreibe hinein. Noch ${leer} ${leer === 1 ? 'Feld' : 'Felder'} leer.` : 'Tippe auf ein Feld, um den Text zu ändern.') : stand(k); };
@@ -51,7 +51,7 @@ async function fuellen() {
   if (!await sichern(k)) k.felder = alt; else { schreiben = false; toast('Fertig beschriftet. Jetzt kannst du abhaken.'); } if (offen === k) karte(true);
 }
 function feldFenster(i) {
-  const k = offen, n = k.felder.length, l = layer(`<div class="sheet"><div class="bar"><h2></h2><button class="btn main fertig" data-fertig>Fertig</button></div><input class="field" maxlength="60" enterkeyhint="next" autocomplete="off" aria-label="Text im Feld" placeholder="Was möchtest du schaffen?"><div class="reihe"><button class="btn" data-zur="-1" aria-label="Voriges Feld">${ic('left')}</button><button class="btn" data-idee>Idee vorschlagen</button><button class="btn" data-zur="1" aria-label="Nächstes Feld">${ic('right')}</button></div></div>`, 'layer', 'Feld beschriften'), ein = $('input', l);
+  const k = offen, n = k.felder.length, l = layer(`<div class="sheet"><div class="bar"><h2></h2><button class="btn main fertig" data-fertig data-zu>Fertig</button></div><input class="field" maxlength="60" enterkeyhint="next" autocomplete="off" aria-label="Text im Feld" placeholder="Was möchtest du schaffen?"><div class="reihe"><button class="btn" data-zur="-1" aria-label="Voriges Feld">${ic('left')}</button><button class="btn" data-idee>Idee vorschlagen</button><button class="btn" data-zur="1" aria-label="Nächstes Feld">${ic('right')}</button></div></div>`, 'layer', 'Feld beschriften'), ein = $('input', l);
   let geaendert = false; const lueckig = k.felder.some(f => !f.t);
   const zeigen = () => { $('h2', l).textContent = `Zeile ${Math.floor(i / k.sp) + 1}, Feld ${i % k.sp + 1}`; ein.value = k.felder[i].t; };
   const merken = () => { const t = ein.value.trim(), f = k.felder[i]; if (t === f.t) return; k.felder[i] = { t, an: !!t && f.an }; geaendert = true; };
