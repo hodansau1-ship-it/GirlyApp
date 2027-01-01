@@ -20,5 +20,5 @@ export async function openVideo(blob) {
     const k = Math.min(1, max / Math.max(v.displayWidth, v.displayHeight)), c = make(Math.round(v.displayWidth * k), Math.round(v.displayHeight * k));
     v.draw(c.getContext('2d'), 0, 0, c.width, c.height); v.close(); return c;
   };
-  return { duration, strip: t => grab(t, 200), thumb: async t => { const c = await grab(t, 640); if (!c) throw new Error('Das Video enthält kein lesbares Bild.'); return jpg(c); }, close: () => input.dispose() };
+  return { duration, strip: t => grab(t, 200), still: t => grab(t, 1600), thumb: async t => { const c = await grab(t, 640); if (!c) throw new Error('Das Video enthält kein lesbares Bild.'); return jpg(c); }, close: () => input.dispose() };
 }

@@ -4,7 +4,7 @@ root=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..')
 class H(http.server.SimpleHTTPRequestHandler):
     def __init__(s,*a): super().__init__(*a,directory=root)
     def do_POST(s):
-        open('/tmp/wk-film.mp4','wb').write(s.rfile.read(int(s.headers['content-length'])));s.send_response(200);s.end_headers()
+        open('/tmp/wk-buch.pdf' if 'pdf' in s.path else '/tmp/wk-film.mp4','wb').write(s.rfile.read(int(s.headers['content-length'])));s.send_response(200);s.end_headers()
     def log_message(s,*a): pass
 srv=http.server.ThreadingHTTPServer(('127.0.0.1',0),H);threading.Thread(target=srv.serve_forever,daemon=True).start()
 env={**os.environ,'WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS':'0','LIBGL_ALWAYS_SOFTWARE':'1'};[env.pop(k,None) for k in('http_proxy','https_proxy','HTTP_PROXY','HTTPS_PROXY')]

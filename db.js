@@ -6,6 +6,9 @@ const upgrade = (db, from) => {   // künftige Versionen ergänzen hier Schritte
   if (from < 1) { db.createObjectStore('entries', { keyPath: 'date' }); db.createObjectStore('music', { keyPath: 'id' }); db.createObjectStore('meta'); }
   if (from < 2) db.createObjectStore('media');
 };
+// Bis zu drei Aufnahmen pro Tag. Die erste hat als Schlüssel nur das Datum (wie in allen früheren Fassungen), weitere „Datum~2“ und „Datum~3“.
+// Gespeichert steht der Schlüssel im Feld `date`. Nach außen gibt es `id` (Schlüssel) und `date` (Tag).
+export const MAX = 3, SLOT = /^\d{4}-\d\d-\d\d(~[23])?$/, freeId = (day, has) => [day, `${day}~2`, `${day}~3`].find(k => !has(k));
 const bytes = b => b.arrayBuffer();
 export async function openData() {
   const name = 'meinjahr';
@@ -30,14 +33,16 @@ export async function openData() {
   };
   const raw = s => run([s], 'readonly', (o, k) => k(o(s).getAll()));
   const d = {
-    entries: async () => (await raw('entries')).map(e => ({ ...e, thumb: new Blob([e.thumb], { type: 'image/jpeg' }) })),
+    entries: async () => (await raw('entries')).map(e => ({ ...e, id: e.date, date: e.date.slice(0, 10), thumb: new Blob([e.thumb], { type: 'image/jpeg' }) })),
     music: async () => (await raw('music')).sort((a, b) => a.pos - b.pos),
     async media(key, type) { const b = await run(['media'], 'readonly', (o, r) => r(o('media').get(key))); if (!b) throw new Error('Diese Aufnahme wurde auf dem Gerät nicht gefunden.'); return new Blob([b], { type }); },
-    // Angaben und Aufnahme werden zusammen gespeichert oder gar nicht. `old` ist der bisherige Tag, falls er geändert wurde.
-    async putEntry({ blob, thumb, ...e }, old) {
+    // Angaben und Aufnahme werden zusammen gespeichert oder gar nicht. `old` ist der bisherige Schlüssel, falls sich der Tag geändert hat.
+    async putEntry({ blob, thumb, id, ...e }, old) {
+      e.date = id ?? e.date;
       const [m, t] = [await bytes(blob), await bytes(thumb)];
       await run(['entries', 'media'], 'readwrite', o => { o('media').put(m, e.date); o('entries').put({ ...e, size: m.byteLength, type: blob.type, thumb: t }); if (old && old !== e.date) { o('entries').delete(old); o('media').delete(old); } });
     },
+    patchEntry: (k, p) => run(['entries'], 'readwrite', o => { const s = o('entries'), q = s.get(k); q.onsuccess = () => { if (q.result) s.put({ ...q.result, ...p }); }; }),
     delEntry: k => run(['entries', 'media'], 'readwrite', o => { o('entries').delete(k); o('media').delete(k); }),
     async putMusic({ blob, ...m }) { const b = await bytes(blob); await run(['music', 'media'], 'readwrite', o => { o('media').put(b, 'musik:' + m.id); o('music').put({ ...m, size: b.byteLength, type: blob.type }); }); },
     sortMusic: list => run(['music'], 'readwrite', o => { list.forEach(m => o('music').put(m)); }),

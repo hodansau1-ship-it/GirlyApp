@@ -20,11 +20,12 @@ export const DEFAULTS = {
 // Filmanfang. Sind es zu wenige Aufnahmen für Collage oder Rückblick, wird daraus der Titel auf einem Foto.
 const FLASH = .34;   // unter drei Bildwechsel pro Sekunde, damit es nicht flackert
 const spread = (list, n) => list.length <= n ? list : Array.from({ length: n }, (_, i) => list[Math.round(i * (list.length - 1) / (n - 1))]);
+export const small = (w, h) => Math.round(Math.min(w, h));
 export function introClip(items, s) {
   let style = s.intro; if (!items.length || style === 'ohne') return null;
   if ((style === 'collage' && items.length < 4) || (style === 'rueckblick' && items.length < 3)) style = 'foto';
   const clip = { id: 'intro', kind: 'intro', style, title: s.title, sub: s.subtitle };
-  if (style === 'foto') return { ...clip, picks: [items.find(x => x.date === s.cover) ?? items.find(x => x.kind === 'photo') ?? items[0]], dur: 3 };
+  if (style === 'foto') return { ...clip, picks: [items.find(x => (x.key ?? x.date) === s.cover) ?? items.find(x => x.kind === 'photo') ?? items[0]], dur: 3 };
   if (style === 'collage') return { ...clip, picks: spread(items, items.length >= 12 ? 12 : items.length >= 6 ? 6 : 4), dur: 3.5 };
   if (style === 'rueckblick') { const picks = spread(items, 8); return { ...clip, picks, dur: picks.length * FLASH + 1.7 }; }
   return { id: 'intro', kind: 'card', title: s.title, sub: s.subtitle, dur: 2.5 };
@@ -33,7 +34,7 @@ const noteOf = (it, s) => s.showNotes ? String(it.note ?? '').replace(/\s+/g, ' 
 
 // items: [{id, kind:'photo'|'video', blob, date:'YYYY-MM-DD', start?, seconds?}]
 export function buildTimeline(items, s) {
-  const sorted = [...items].sort((a, b) => a.date < b.date ? -1 : 1), intro = introClip(sorted, s), list = intro ? [intro] : [];
+  const sorted = [...items].sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0), intro = introClip(sorted, s), list = intro ? [intro] : [];
   let month = intro || !sorted.length ? '' : sorted[0].date.slice(0, 7);   // ohne Vorspann beginnt der Film direkt mit der ersten Erinnerung
   for (const it of sorted) {
     const m = it.date.slice(0, 7);
@@ -66,13 +67,33 @@ const guard = (p, ms, msg) => {
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 const free = c => { if (c) c.width = c.height = 0; };   // gibt auf iOS den Bildspeicher sofort frei
 
+// Manche WebKit-Fassungen vergrößern Zeichenflächen ohne Glättung, der Hintergrund hätte dann sichtbare Kästchen. Wird einmal geprüft.
+let isSmooth; const smooth = () => {
+  if (isSmooth !== undefined) return isSmooth;
+  const a = canvas(2, 1), b = canvas(20, 1), x = a.getContext('2d'), y = b.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, 1, 1); x.fillStyle = '#fff'; x.fillRect(1, 0, 1, 1);
+  y.imageSmoothingQuality = 'high'; y.drawImage(a, 0, 0, 20, 1); const d = y.getImageData(0, 0, 20, 1).data; let mid = 0; for (let i = 0; i < 80; i += 4) if (d[i] > 20 && d[i] < 235) mid++;
+  return isSmooth = mid > 2;
+};
+// Ersatz dafür: weich überblendete Vergrößerung von w×h auf W×H, von Hand gerechnet
+function soften(a, b, w, h, W, H) {
+  const s = a.getImageData(0, 0, w, h).data, out = b.createImageData(W, H), o = out.data;
+  for (let y = 0, k = 0; y < H; y++) {
+    const fy = clamp((y + .5) * h / H - .5, 0, h - 1), y0 = Math.floor(fy), y1 = Math.min(h - 1, y0 + 1), v = ease(fy - y0);
+    for (let x = 0; x < W; x++, k += 4) {
+      const fx = clamp((x + .5) * w / W - .5, 0, w - 1), x0 = Math.floor(fx), x1 = Math.min(w - 1, x0 + 1), u = ease(fx - x0), p = (y0 * w + x0) * 4, q = (y0 * w + x1) * 4, r = (y1 * w + x0) * 4, z = (y1 * w + x1) * 4;
+      for (let c = 0; c < 3; c++) o[k + c] = (s[p + c] * (1 - u) + s[q + c] * u) * (1 - v) + (s[r + c] * (1 - u) + s[z + c] * u) * v;
+      o[k + 3] = 255;
+    }
+  }
+  b.putImageData(out, 0, 0);
+}
 // Unscharfer Hintergrund über starkes Verkleinern (funktioniert auch ohne canvas-Filter).
 function paintFitted(ctx, src, sw, sh, W, H, blur, tmp) {
   if (blur) {
     const c = Math.max(W / sw, H / sh), a = tmp[0].getContext('2d'), b = tmp[1].getContext('2d');
     a.imageSmoothingQuality = b.imageSmoothingQuality = ctx.imageSmoothingQuality = 'high';
-    a.drawImage(src, (36 - sw * c * 36 / W) / 2, (64 - sh * c * 64 / H) / 2, sw * c * 36 / W, sh * c * 64 / H);
-    b.drawImage(tmp[0], 0, 0, 144, 256);
+    const { width: w, height: h } = tmp[0]; a.drawImage(src, (w - sw * c * w / W) / 2, (h - sh * c * h / H) / 2, sw * c * w / W, sh * c * h / H);
+    if (smooth()) b.drawImage(tmp[0], 0, 0, tmp[1].width, tmp[1].height); else soften(a, b, w, h, tmp[1].width, tmp[1].height);
     ctx.drawImage(tmp[1], 0, 0, W, H);
     ctx.fillStyle = 'rgba(60,45,40,.22)'; ctx.fillRect(0, 0, W, H);
   } else { ctx.fillStyle = '#f5ede3'; ctx.fillRect(0, 0, W, H); }
@@ -86,7 +107,7 @@ function paintCover(ctx, img, x, y, w, h) {
   ctx.drawImage(img, (img.naturalWidth - sw) / 2, (img.naturalHeight - sh) / 2, sw, sh, x, y, w, h);
 }
 // Umbruch nach Wörtern. Überlange Wörter werden geteilt.
-function wrap(ctx, text, max) {
+export function wrap(ctx, text, max) {
   const out = []; let line = '';
   for (let word of text.split(' ')) {
     if (line && ctx.measureText(`${line} ${word}`).width <= max) { line += ` ${word}`; continue; }
@@ -96,11 +117,11 @@ function wrap(ctx, text, max) {
   }
   if (line) out.push(line); return out;
 }
-const SERIF = '"New York", ui-serif, Georgia, serif', SANS = '-apple-system, system-ui, sans-serif';
-function fitText(ctx, text, max, size, min, rows) {
+export const SERIF = '"New York", ui-serif, Georgia, serif', SANS = '-apple-system, system-ui, sans-serif';
+export function fitText(ctx, text, max, size, min, rows) {
   for (;;) { ctx.font = `500 ${size}px ${SERIF}`; const lines = wrap(ctx, text, max); if (lines.length <= rows || size <= min) return { lines, size }; size = Math.max(min, size * .94); }
 }
-async function loadImage(blob) {
+export async function loadImage(blob) {
   const url = URL.createObjectURL(blob), img = new Image();
   try { img.src = url; await guard(img.decode(), 20000, 'Foto lädt nicht'); return img; } finally { URL.revokeObjectURL(url); }
 }
@@ -110,7 +131,9 @@ class Renderer {
     this.tl = tl; this.s = s; this.live = new Map();
     this.out = canvas(s.width, s.height);
     this.ctx = this.out.getContext('2d', { alpha: false });
-    this.tmp = [canvas(36, 64), canvas(144, 256)];
+    // Schriftgrößen richten sich nach der kurzen Seite, damit Hoch- und Querformat gleich aussehen
+    const wide = s.width > s.height; this.u = small(s.width, s.height); this.text = s.width * (wide ? .7 : .84); this.wide = wide;
+    this.tmp = wide ? [canvas(64, 36), canvas(256, 144)] : [canvas(36, 64), canvas(144, 256)];
     this.skipped = new Set(); this.notes = new Map();
   }
   async open(clip, from) {
@@ -154,42 +177,44 @@ class Renderer {
     return null;
   }
   async intro(h, t) {
-    const { ctx, clip } = h, { width: W, height: H } = this.s, { picks } = clip;
+    const { ctx, clip } = h, { width: W, height: H } = this.s, { picks } = clip, u = this.u;
     if (clip.style === 'collage') {
       if (h.ready) return; h.ready = true;
-      const cols = picks.length === 12 ? 3 : 2, rows = picks.length / cols, g = W * .022, w = (W - g * (cols + 1)) / cols, hh = (H - g * (rows + 1)) / rows;
+      const long = picks.length === 12 ? 4 : picks.length === 6 ? 3 : 2, cols = this.wide ? long : picks.length / long, rows = picks.length / cols, g = u * .022, w = (W - g * (cols + 1)) / cols, hh = (H - g * (rows + 1)) / rows;
       ctx.fillStyle = '#faf5ee'; ctx.fillRect(0, 0, W, H);
       for (const [i, it] of picks.entries()) {
-        const x = g + i % cols * (w + g), y = g + Math.floor(i / cols) * (hh + g), img = cols === 2 ? await this.pick(it) : await loadImage(it.thumb).catch(() => null);
-        ctx.save(); ctx.beginPath(); ctx.roundRect(x, y, w, hh, W * .03); ctx.clip();
+        const x = g + i % cols * (w + g), y = g + Math.floor(i / cols) * (hh + g), img = picks.length < 12 ? await this.pick(it) : await loadImage(it.thumb).catch(() => null);
+        ctx.save(); ctx.beginPath(); ctx.roundRect(x, y, w, hh, u * .03); ctx.clip();
         if (img) { paintCover(ctx, img, x, y, w, hh); img.src = ''; } else { ctx.fillStyle = '#eadfd2'; ctx.fillRect(x, y, w, hh); } ctx.restore();
       }
-      const b = this.title(ctx, clip, W * .74, W * .115, null), pw = W * .86, ph = b + W * .17;
-      ctx.fillStyle = 'rgba(255,253,249,.94)'; ctx.beginPath(); ctx.roundRect((W - pw) / 2, (H - ph) / 2, pw, ph, W * .07); ctx.fill();
-      this.title(ctx, clip, W * .74, W * .115, ['#5b4039', '#96716a']); return;
+      const b = this.title(ctx, clip, u * .74, u * .115, null), pw = u * .86, ph = b + u * .17;
+      ctx.fillStyle = 'rgba(255,253,249,.94)'; ctx.beginPath(); ctx.roundRect((W - pw) / 2, (H - ph) / 2, pw, ph, u * .07); ctx.fill();
+      this.title(ctx, clip, u * .74, u * .115, ['#5b4039', '#96716a']); return;
     }
     const i = clip.style === 'foto' ? 0 : clamp(Math.floor((t - clip.at) / FLASH + 1e-6), 0, picks.length - 1); if (h.index === i) return; h.index = i;
-    const img = await this.pick(picks[i]); if (img) { paintCover(ctx, img, 0, 0, W, H); img.src = ''; } else { ctx.fillStyle = '#eadfd2'; ctx.fillRect(0, 0, W, H); }
+    const img = await this.pick(picks[i]); if (img) {
+      // Ein Hochkantfoto würde im Querformat zu stark beschnitten, es wird dann ganz gezeigt
+      if (this.wide && img.naturalWidth / img.naturalHeight < 1) paintFitted(ctx, img, img.naturalWidth, img.naturalHeight, W, H, true, this.tmp); else paintCover(ctx, img, 0, 0, W, H); img.src = ''; } else { ctx.fillStyle = '#eadfd2'; ctx.fillRect(0, 0, W, H); }
   }
   // Titel und Untertitel, als Block in der Bildmitte. Ohne Farben wird nur die Höhe berechnet.
   title(ctx, clip, max, size, colors) {
-    const { width: W, height: H } = this.s, f = fitText(ctx, clip.title, max, size, W * .05, 3), lh = f.size * 1.16; let sub = W * .045;
+    const { width: W, height: H } = this.s, u = this.u, f = fitText(ctx, clip.title, max, size, u * .05, 3), lh = f.size * 1.16; let sub = u * .045;
     if (clip.sub) { ctx.font = `400 ${sub}px ${SANS}`; const w = ctx.measureText(clip.sub).width; if (w > max) sub *= max / w; }
-    const all = lh * f.lines.length + (clip.sub ? W * .085 : 0); if (!colors) return all;
+    const all = lh * f.lines.length + (clip.sub ? u * .085 : 0); if (!colors) return all;
     ctx.textAlign = 'center'; ctx.fillStyle = colors[0]; ctx.font = `500 ${f.size}px ${SERIF}`; let y = (H - all) / 2 + f.size * .88;
     for (const l of f.lines) { ctx.fillText(l, W / 2, y); y += lh; }
-    if (clip.sub) { ctx.font = `400 ${sub}px ${SANS}`; ctx.fillStyle = colors[1]; ctx.fillText(clip.sub, W / 2, (H + all) / 2 - W * .01); }
+    if (clip.sub) { ctx.font = `400 ${sub}px ${SANS}`; ctx.fillStyle = colors[1]; ctx.fillText(clip.sub, W / 2, (H + all) / 2 - u * .01); }
     return all;
   }
   card(ctx, clip) {
-    const { width: W, height: H } = this.s, g = ctx.createLinearGradient(0, 0, W * .4, H);
+    const { width: W, height: H } = this.s, u = this.u, g = ctx.createLinearGradient(0, 0, W * .4, H);
     g.addColorStop(0, '#fbf5ec'); g.addColorStop(1, '#ecd3cd');
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
     ctx.textAlign = 'center'; ctx.fillStyle = '#5b4039';
-    let size = W * .12;
+    let size = u * .12;
     do ctx.font = `500 ${size}px "New York", ui-serif, Georgia, serif`; while (ctx.measureText(clip.title).width > W * .82 && (size *= .93) > 10);
     ctx.fillText(clip.title, W / 2, H * .49);
-    if (clip.sub) { ctx.font = `400 ${W * .045}px -apple-system, system-ui, sans-serif`; ctx.fillStyle = '#96716a'; ctx.fillText(clip.sub, W / 2, H * .49 + W * .1); }
+    if (clip.sub) { ctx.font = `400 ${u * .045}px -apple-system, system-ui, sans-serif`; ctx.fillStyle = '#96716a'; ctx.fillText(clip.sub, W / 2, H * .49 + u * .1); }
   }
   async advance(h, t) {
     if (h.clip.kind === 'intro') return this.intro(h, t);
@@ -231,7 +256,7 @@ class Renderer {
       } else ctx.drawImage(h.c, 0, 0);
       if (c.style === 'foto' || c.style === 'rueckblick') {
         const a = ease(clamp((t - c.at - (c.style === 'foto' ? .2 : c.picks.length * FLASH)) / .45, 0, 1));
-        if (a) { ctx.globalAlpha = a; ctx.fillStyle = 'rgba(50,36,32,.38)'; ctx.fillRect(0, 0, s.width, s.height); ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowBlur = s.width * .02; this.title(ctx, c, s.width * .84, s.width * .135, ['#fff', '#fff']); ctx.shadowBlur = 0; ctx.shadowColor = 'transparent'; }
+        if (a) { ctx.globalAlpha = a; ctx.fillStyle = 'rgba(50,36,32,.38)'; ctx.fillRect(0, 0, s.width, s.height); ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowBlur = this.u * .02; this.title(ctx, c, this.text, this.u * .135, ['#fff', '#fff']); ctx.shadowBlur = 0; ctx.shadowColor = 'transparent'; }
       }
       if (c.date && (s.showDate || c.note)) this.stamp(c);
     }
@@ -239,13 +264,13 @@ class Renderer {
   }
   // Kommentar und Datum am unteren Rand, auf einem weichen dunklen Verlauf.
   stamp(c) {
-    const { ctx, s } = this, { width: W, height: H } = s, [y, m, d] = c.date.split('-').map(Number), base = H * .925;
-    let f = this.notes.get(c); if (c.note && !f) this.notes.set(c, f = fitText(ctx, c.note, W * .84, W * .056, W * .038, 4));
-    const lh = f ? f.size * 1.24 : 0, up = s.showDate ? W * .075 : 0, top = base - (f ? up + lh * f.lines.length : W * .04), g = ctx.createLinearGradient(0, top - W * .2, 0, H);
-    g.addColorStop(0, 'rgba(45,25,20,0)'); g.addColorStop(f ? .45 : .7, `rgba(45,25,20,${f ? .46 : .3})`); g.addColorStop(1, `rgba(45,25,20,${f ? .68 : .45})`); ctx.fillStyle = g; ctx.fillRect(0, top - W * .2, W, H - top + W * .2);
-    ctx.textAlign = 'center'; ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = W * .012; ctx.fillStyle = '#fff';
+    const { ctx, s, u } = this, { width: W, height: H } = s, [y, m, d] = c.date.split('-').map(Number), base = H * .925;
+    let f = this.notes.get(c); if (c.note && !f) this.notes.set(c, f = fitText(ctx, c.note, this.text, u * .056, u * .038, 4));
+    const lh = f ? f.size * 1.24 : 0, up = s.showDate ? u * .075 : 0, top = base - (f ? up + lh * f.lines.length : u * .04), g = ctx.createLinearGradient(0, top - u * .2, 0, H);
+    g.addColorStop(0, 'rgba(45,25,20,0)'); g.addColorStop(f ? .45 : .7, `rgba(45,25,20,${f ? .46 : .3})`); g.addColorStop(1, `rgba(45,25,20,${f ? .68 : .45})`); ctx.fillStyle = g; ctx.fillRect(0, top - u * .2, W, H - top + u * .2);
+    ctx.textAlign = 'center'; ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = u * .012; ctx.fillStyle = '#fff';
     if (f) { ctx.font = `500 ${f.size}px ${SERIF}`; f.lines.forEach((l, i) => ctx.fillText(l, W / 2, base - up - (f.lines.length - 1 - i) * lh)); }
-    if (s.showDate) { ctx.font = `500 ${W * .038}px ${SANS}`; ctx.fillText(`${d}. ${MONTHS[m - 1]} ${y}`, W / 2, base); }
+    if (s.showDate) { ctx.font = `500 ${u * .038}px ${SANS}`; ctx.fillText(`${d}. ${MONTHS[m - 1]} ${y}`, W / 2, base); }
     ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
   }
   async dispose() { for (const h of [...this.live.values()]) await this.close(h); free(this.out); this.tmp.forEach(free); }
@@ -367,7 +392,7 @@ class PagedFile {
 
 // Kodiert wirklich ein kurzes Stück, auf demselben Weg wie später der Film. Die Selbstauskunft des Browsers reicht nicht.
 async function tryVideo(codec, mode, s, log) {
-  const name = `${codec} ${mode} ${s.width}`, t = performance.now(), c = canvas(s.width, s.height), x = c.getContext('2d', { alpha: false }), N = 40;
+  const name = `${codec} ${mode} ${s.width}x${s.height}`, t = performance.now(), c = canvas(s.width, s.height), x = c.getContext('2d', { alpha: false }), N = 40;
   let f = 0, err, out;
   try {
     if (!(await guard(VideoEncoder.isConfigSupported({ codec, width: s.width, height: s.height, bitrate: s.bitrate, framerate: FPS, latencyMode: mode }), 4000, 'keine Auskunft')).supported) { log.push(`${name}: nicht unterstützt`); return false; }
@@ -395,9 +420,9 @@ export async function support(s = DEFAULTS, log = []) {
   const r = { webcodecs: 'VideoEncoder' in self && 'VideoDecoder' in self, enc: null, aac: false, aacBuiltIn: false, log };
   r.storage = await store.kind(); log.push(`Ablage: ${r.storage}, Dateien ${await store.testBlobs() ? 'ja' : 'als Bytes'}`);
   if (!r.webcodecs) { log.push('Video-Encoder fehlt'); return r; }
-  const sizes = s.width > 720 ? [s, { ...s, width: 720, height: 1280, bitrate: 3.5e6 }] : [s];
+  const sizes = small(s.width, s.height) > 720 ? [s, { ...s, ...(s.width > s.height ? { width: 1280, height: 720 } : { width: 720, height: 1280 }), bitrate: 3.5e6 }] : [s];
   for (const z of sizes) {
-    const k = z.width; if (found[k]) log.push(`${found[k].codec} ${found[k].mode} ${k}: bereits geprüft`);
+    const k = `${z.width}x${z.height}`; if (found[k]) log.push(`${found[k].codec} ${found[k].mode} ${k}: bereits geprüft`);
     else for (const [codec, mode] of TRIES) if (!broken.has(codec + mode + k) && await tryVideo(codec, mode, z, log)) { found[k] = { codec, mode, width: z.width, height: z.height, bitrate: z.bitrate }; break; }
     if (found[k]) { r.enc = found[k]; break; }
   }
@@ -420,7 +445,7 @@ export async function exportFilm({ items, music = [], settings = {}, onProgress 
   } catch (e) { if (e.name !== 'AbortError') { e.stage = stage; note(`Fehler: ${e.name ?? ''} ${e.message ?? e}`); e.report = log; } throw e; }
 
   async function run() {
-    const s = { ...DEFAULTS, ...settings }, want = s.width; onProgress({ phase: 'test' }); step('Gerätetest');
+    const s = { ...DEFAULTS, ...settings }, want = small(s.width, s.height); onProgress({ phase: 'test' }); step('Gerätetest');
     const sup = await support(s, log);
     if (!sup.webcodecs) throw new Error('Dieser Browser kann keine Videos erstellen. Bitte öffne die Vorschau direkt in Safari.');
     if (!sup.enc) throw new Error('Das Gerät hat bei keinem Videoformat ein Bild geliefert.');
@@ -429,7 +454,7 @@ export async function exportFilm({ items, music = [], settings = {}, onProgress 
     const tl = buildTimeline(items, s);
     const job = await hash([s.width, s.height, s.bitrate, s.transition, s.blur, s.showDate, tl.frames, tl.clips.map(c => [c.id, c.title, c.sub, c.at, c.dur, c.start, c.size, c.note, c.style, c.picks?.map(p => p.id)])]);
     for (const k of await store.keys()) if (!k.startsWith(job)) await store.drop(k);
-    const n = Math.ceil(tl.frames / (SEG * FPS)), stats = { duration: tl.duration, segments: n, resumed: 0, retries: 0, builtInAac: sup.aacBuiltIn, width: s.width, reduced: s.width < want };
+    const n = Math.ceil(tl.frames / (SEG * FPS)), stats = { duration: tl.duration, segments: n, resumed: 0, retries: 0, builtInAac: sup.aacBuiltIn, width: small(s.width, s.height), reduced: small(s.width, s.height) < want };
     // Alle Abschnitte müssen mit denselben Einstellungen entstehen, sonst lassen sie sich nicht zusammenfügen.
     const id = `${sup.enc.codec} ${sup.enc.mode}`; if (await store.get(job + '/codec') !== id) { await store.drop(job + '/seg/'); await store.put(job + '/codec', id); }
     let r = new Renderer(tl, s);
@@ -442,7 +467,7 @@ export async function exportFilm({ items, music = [], settings = {}, onProgress 
           catch (e) {
             if (signal?.aborted || e.name === 'QuotaExceededError' || attempt >= 2) throw e;
             stats.retries++; note(`Wiederholung: ${e.message ?? e}`);
-            if (e.stalled && !stats.made) { broken.add(sup.enc.codec + sup.enc.mode + sup.enc.width); delete found[sup.enc.width]; e.changeFormat = true; throw e; }
+            if (e.stalled && !stats.made) { const k = `${sup.enc.width}x${sup.enc.height}`; broken.add(sup.enc.codec + sup.enc.mode + k); delete found[k]; e.changeFormat = true; throw e; }
             await r.dispose(); const sk = r.skipped; r = new Renderer(tl, s); r.skipped = sk; await new Promise(q => setTimeout(q, 800));
           }
         }
@@ -510,7 +535,7 @@ export const clearWork = () => store.drop('');
 // Vorschau in Echtzeit mit demselben Bildaufbau und derselben Tonmischung wie im fertigen Film.
 // Muss direkt aus einem Fingertipp gestartet werden, sonst bleibt der Ton auf iOS stumm.
 export function playPreview(view, { items, music = [], settings = {}, onTime = () => {}, onEnd = () => {} }) {
-  const s = { ...DEFAULTS, ...settings, width: 540, height: 960 }, tl = buildTimeline(items, s), ctl = new AbortController();
+  const quer = settings.width > settings.height, s = { ...DEFAULTS, ...settings, width: quer ? 960 : 540, height: quer ? 540 : 960 }, tl = buildTimeline(items, s), ctl = new AbortController();
   const ac = new (self.AudioContext ?? self.webkitAudioContext)(), r = new Renderer(tl, s), vctx = view.getContext('2d');
   view.width = s.width; view.height = s.height; ac.resume();
   let stopped = false;

@@ -1,3 +1,4 @@
+import { SLOT } from './db.js';
 // Backup als gewöhnliche ZIP-Datei: daten.json, aufnahmen/… und musik/…, auch ohne diese App lesbar.
 const T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 async function crc32(blob) {
@@ -25,9 +26,9 @@ export function planBackup(entries, music, limit = 25e7) {
 }
 // Lässt sich eine einzelne Aufnahme nicht lesen, werden alle anderen trotzdem gesichert. `broken` nennt die Tage.
 export async function makeBackup({ entries, music, settings, created = new Date().toISOString(), part = 1, parts: total = 1 }, onProgress = () => {}) {
-  const files = [], broken = [], meta = { app: 'mein-jahr', version: 1, created, part, parts: total, settings, entries: [], music: [] };
+  const files = [], broken = [], meta = { app: 'mein-jahr', version: entries.some(e => (e.id ?? e.date) !== e.date) ? 2 : 1, created, part, parts: total, settings, entries: [], music: [] };
   for (const e of entries) {
-    const { load, thumb, ...rest } = e, blob = await load().catch(x => { console.warn(x); broken.push(e.date); }); if (!blob) continue; const path = `aufnahmen/${e.date}.${ext(blob)}`, tp = `vorschau/${e.date}.jpg`;
+    const { load, thumb, ...rest } = e, blob = await load().catch(x => { console.warn(x); broken.push(e.id); }); if (!blob) continue; const n = e.id.replace('~', '_'), path = `aufnahmen/${n}.${ext(blob)}`, tp = `vorschau/${n}.jpg`;
     files.push([path, blob], [tp, thumb]); meta.entries.push({ ...rest, file: path, type: blob.type, thumb: tp });
   }
   for (const [i, m] of music.entries()) { const { load, ...rest } = m, blob = await load().catch(x => { console.warn(x); broken.push(m.name); }); if (!blob) continue; const path = `musik/${i + 1}.${ext(blob)}`; files.push([path, blob]); meta.music.push({ ...rest, file: path, type: blob.type }); }
@@ -62,10 +63,10 @@ export async function readBackup(file, onProgress = () => {}) {
     onProgress(++i, map.size); return b;
   };
   const meta = JSON.parse(await (await get('daten.json', 'application/json')).text());
-  if (meta.app !== 'mein-jahr' || meta.version > 1) throw bad();
+  if (meta.app !== 'mein-jahr' || meta.version > 2) throw bad();
   // Eine beschädigte Aufnahme darf die übrigen nicht mitreißen. Ein defektes Vorschaubild ist kein Verlust der Aufnahme.
   const entries = [], music = [], broken = [], part = async (name, type) => { try { return await get(name, type); } catch (e) { if (e instanceof Damaged) return null; throw e; } };
-  for (const { file: f, type, thumb, ...e } of meta.entries) { if (!/^\d{4}-\d\d-\d\d$/.test(e.date) || !['photo', 'video'].includes(e.kind)) throw bad(); const blob = await part(f, type), small = await part(thumb, 'image/jpeg'); blob ? entries.push({ ...e, blob, thumb: small }) : broken.push(e.date); }
+  for (const { file: f, type, thumb, ...e } of meta.entries) { e.id ??= e.date; if (!SLOT.test(e.id) || e.id.slice(0, 10) !== e.date || !['photo', 'video'].includes(e.kind)) throw bad(); const blob = await part(f, type), small = await part(thumb, 'image/jpeg'); blob ? entries.push({ ...e, blob, thumb: small }) : broken.push(e.id); }
   for (const { file: f, type, ...m } of meta.music) { const blob = await part(f, type); blob ? music.push({ ...m, blob }) : broken.push(m.name); }
   return { entries, music, broken, settings: meta.settings ?? {}, created: meta.created, part: meta.part ?? 1, parts: meta.parts ?? 1 };
 }
