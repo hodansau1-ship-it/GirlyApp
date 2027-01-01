@@ -77,10 +77,11 @@ function jahr(p, { jahr: j, stift, frisch }) {
 }
 function gewohnheit(p, { monat, frisch }) {
   const [j, m] = parts(monat), n = daysIn(j, m);
-  return wechsel('mon', `${MON[m - 1]} ${j}`) + `<div class="gzeilen">${p.punkte.map(x => {
+  const t = today(), [, tm, tt] = parts(t), heute = `<div class="heutebox" role="group" aria-label="Heute"><b>Heute, ${tt}. ${MON[tm - 1]}</b>${p.punkte.map(x => { const da = p.tage?.[t]?.includes?.(x.id); return `<button data-hak="${esc(x.id)}|${t}" aria-pressed="${!!da}"><i class="${da ? filz(x.farbe) : ''}"></i>${esc(x.name)}</button>`; }).join('')}</div>`;
+  return heute + wechsel('mon', `${MON[m - 1]} ${j}`) + `<div class="gzeilen">${p.punkte.map(x => {
     let h = '', zahl = 0;
     for (let t = 1; t <= n; t++) { const d = iso(j, m, t), da = p.tage?.[d]?.includes?.(x.id); zahl += !!da; h += `<button data-hak="${esc(x.id)}|${d}" aria-pressed="${!!da}" aria-label="${esc(x.name)}, ${long(d)}" class="${d === today() ? 'heute ' : ''}${frisch === `${x.id}|${d}` ? 'frisch ' : ''}${da ? filz(x.farbe) : ''}">${t}</button>`; }
-    return `<section><div class="gname"><span>${esc(x.name)}</span><small>${zahl} von ${n}</small></div><div class="gtage">${h}</div></section>`;
+    return `<section><button class="gname" data-name="${esc(x.id)}" aria-label="${esc(x.name)} ändern"><span>${esc(x.name)}${ic('pen')}</span><small>${zahl} von ${n}</small></button><div class="gtage">${h}</div></section>`;
   }).join('')}</div>${p.punkte.length ? '' : '<p class="tipp">Tippe unten auf „Ändern“, um Gewohnheiten einzutragen.</p>'}`;
 }
 const PFEIL = '<svg class="pf" viewBox="0 0 24 24" aria-hidden="true"><path class="ger" d="M2 12.500c6-1 12-.5 19-.5M15.500 6.500c2 2.500 3.500 4 5.500 5.500-2 1.500-4 3-5.500 5.500"/><path class="eck" d="M6 3c-.5 4-.5 7 0 11 5 .5 9 0 15 0M16 9.500c1.500 2 3 3.500 5 4.500-2 1-3.500 2.500-5 4.500"/></svg>';
@@ -93,4 +94,4 @@ function meilen(p, { frisch }) {
 const frei = p => `${p.text ? `<p class="ftext">${esc(p.text)}</p>` : ''}${p.punkte?.length ? `<div class="fliste">${p.punkte.map((x, i) => `<button data-punkt="${esc(x.id)}" aria-pressed="${!!x.fertig}"><i class="${x.fertig ? filz(reihe(p)[i % reihe(p).length]) : ''}"></i><span>${esc(x.name)}</span></button>`).join('')}</div>` : ''}${p.text || p.punkte?.length ? '' : '<p class="tipp">Tippe unten auf „Ändern“, um etwas zu schreiben, oder klebe einen Sticker auf.</p>'}`;
 const klebe = p => (p.sticker ?? []).map((s, i) => `<span class="st" data-st="${i}" style="left:${+s.x}cqw;top:${+s.y}cqw;width:${+s.g}cqw;transform:translate(-50%,-50%) rotate(${+s.r}deg)">${sticker(s.id)}</span>`).join('');
 export const seite = (p, a) => `<div class="kopfzeile">${titel(p)}</div>${{ jahr, gewohnheit, meilen, leer: frei }[p.typ](p, a)}${klebe(p)}`;
-export const inhalt = (titelText, seiten) => `<div class="kopfzeile">${titel({ titel: titelText, stil: 'lettering' })}</div>${seiten.length ? `<div class="inhalt">${seiten.map((p, i) => `<button data-zu="${i + 1}">${artZeichen(p.typ)}<span>${esc(p.titel)}</span><i></i><b>${i + 1}</b></button>`).join('')}</div>` : '<p class="tipp gross">Dein Journal ist noch leer.<br>Leg deine erste Seite an: einen Tracker, einen Kalender oder ein Ziel.</p>'}<button class="neuknopf" data-neu>${ic('plus')}Neue Seite</button>`;
+export const inhalt = (titelText, seiten) => `<div class="kopfzeile">${titel({ titel: titelText, stil: 'lettering' })}</div>${seiten.length ? `<div class="inhalt">${seiten.map((p, i) => `<button data-zu="${i + 1}">${artZeichen(p.typ)}<span>${esc(p.titel)}</span><i></i><b>${i + 1}</b></button>`).join('')}</div><p class="tipp mitte">Zum Blättern nach links oder rechts wischen.</p>` : '<p class="tipp gross">Dein Journal ist noch leer.<br>Leg deine erste Seite an: einen Tracker, einen Kalender oder ein Ziel.</p>'}<button class="neuknopf" data-neu>${ic('plus')}Neue Seite</button>`;
