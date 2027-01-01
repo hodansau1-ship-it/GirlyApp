@@ -53,17 +53,17 @@ function feldFenster(i) {
   const vv = window.visualViewport, heben = () => { l.style.bottom = `${Math.max(0, innerHeight - vv.offsetTop - vv.height)}px`; };   // über die Tastatur
   vv?.addEventListener('resize', heben); vv?.addEventListener('scroll', heben);
   const zu = async () => { merken(); vv?.removeEventListener('resize', heben); vv?.removeEventListener('scroll', heben); l.remove(); if (offen === k) karte(true); if (geaendert) await sichern(k); };
-  l.onclick = e => { if (e.target === l) return zu(); const b = e.target.closest('button'); if (!b) return; if ('fertig' in b.dataset) zu(); else if (b.dataset.zur) weiter(+b.dataset.zur); else { ein.value = vorschlag(k.felder.map(f => f.t).concat(ein.value)); ein.focus(); } };
+  l.onclick = e => { if (e.target === l) return zu(); const b = e.target.closest('button'); if (!b) return; if ('fertig' in b.dataset) zu(); else if (b.dataset.zur) weiter(+b.dataset.zur); else { ein.value = vorschlag(k.felder.map(f => f.t).concat(ein.value), k.thema); ein.focus(); } };
   ein.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); weiter(1); } };
   zeigen(); ein.focus();
 }
 
 // ---------- Karte anlegen und bearbeiten ----------
 function formular(alt) {
-  const e = alt ? { ...alt, sticker: [...alt.sticker ?? []] } : { titel: 'BINGO', sticker: [], fuss: String(new Date().getFullYear()), schrift: 'bauchig', farbe: 'rose', sp: 5, ze: 5, felder: [] }; let thema = 'leer', eigen = false, eigeneFarbe = false, eigeneSticker = false;
+  const e = alt ? { ...alt, sticker: [...alt.sticker ?? []] } : { titel: 'BINGO', sticker: [], fuss: String(new Date().getFullYear()), schrift: 'bauchig', farbe: 'rose', sp: 5, ze: 5, felder: [] }; let thema = 'leer', eigen = false, eigeneFarbe = false, eigeneSchrift = false, eigeneSticker = false;
   const zahl = (k, t) => `<div class="row"><span>${t}</span><div class="zahl"><button data-z="${k}" data-d="-1" aria-label="Weniger ${t}">−</button><output data-o="${k}"></output><button data-z="${k}" data-d="1" aria-label="Mehr ${t}">+</button></div></div>`;
   const l = layer(`<div class="sheet"><div class="bar"><h2>${alt ? 'Karte bearbeiten' : 'Neue Karte'}</h2><button class="round" data-zu aria-label="Abbrechen">${ic('x')}</button></div><div class="vorschau"></div>
-    ${alt ? '' : `<h3>Womit möchtest du beginnen?</h3><div class="wahl">${THEMEN.map(t => `<button data-thema="${t.id}">${t.name}</button>`).join('')}</div>`}
+    ${alt ? '' : `<h3>Womit möchtest du beginnen?</h3><p class="soft small wisch">${THEMEN.length - 1} Vorlagen, wische nach links für mehr.</p><div class="wahl">${THEMEN.map(t => `<button data-thema="${t.id}"><span>${t.sticker ? sticker(t.sticker[0]) : ic('plus')}</span>${t.name}</button>`).join('')}</div>`}
     <div class="card list"><label class="row"><span>Titel</span><input type="text" data-k="titel" maxlength="24" value="${esc(e.titel)}" placeholder="Ohne Titel"></label><label class="row"><span>Text unten</span><input type="text" data-k="fuss" maxlength="24" value="${esc(e.fuss)}" placeholder="Leer"></label>${zahl('sp', 'Spalten')}${zahl('ze', 'Zeilen')}</div>
     <h3>Schrift</h3><div class="seg"><button data-schrift="bauchig"><span class="bauchig">Rund</span></button><button data-schrift="lettering"><span class="lettering">Geschwungen</span></button></div>
     <h3>Stift</h3><div class="stifte">${FARBEN.map(([id, n, f]) => `<button data-farbe="${id}" aria-label="${n}" ${f ? `style="--f:${f}"` : ''}></button>`).join('')}</div>
@@ -77,15 +77,15 @@ function formular(alt) {
   };
   l.oninput = x => { const k = x.target.dataset.k; if (!k) return; e[k] = x.target.value; if (k === 'titel') eigen = true; malen(); };
   const schritte = {
-    zu: () => l.remove(), z: b => { e[b.dataset.z] = Math.min(MAX, Math.max(MIN, e[b.dataset.z] + +b.dataset.d)); malen(); }, schrift: b => { e.schrift = b.dataset.schrift; malen(); }, farbe: b => { e.farbe = b.dataset.farbe; eigeneFarbe = true; malen(); },
-    thema: b => { thema = b.dataset.thema; const t = THEMEN.find(x => x.id === thema); if (!eigen) $('[data-k=titel]', l).value = e.titel = t.titel ?? 'BINGO'; if (!eigeneSticker) e.sticker = [...t.sticker ?? []]; if (!eigeneFarbe) e.farbe = t.farbe ?? 'rose'; malen(); },
+    zu: () => l.remove(), z: b => { e[b.dataset.z] = Math.min(MAX, Math.max(MIN, e[b.dataset.z] + +b.dataset.d)); malen(); }, schrift: b => { e.schrift = b.dataset.schrift; eigeneSchrift = true; malen(); }, farbe: b => { e.farbe = b.dataset.farbe; eigeneFarbe = true; malen(); },
+    thema: b => { thema = b.dataset.thema; const t = THEMEN.find(x => x.id === thema); if (!eigen) $('[data-k=titel]', l).value = e.titel = t.titel ?? 'BINGO'; if (!eigeneSticker) e.sticker = [...t.sticker ?? []]; if (!eigeneFarbe) e.farbe = t.farbe ?? 'rose'; if (!eigeneSchrift) e.schrift = t.schrift ?? 'bauchig'; malen(); },
     platz: async b => { const i = +b.dataset.platz, id = e.sticker[i] ? null : await stickerWaehlen(); if (!e.sticker[i] && !id) return; e.sticker = [0, 1, 2, 3].map(n => n === i ? id : e.sticker[n] ?? null); eigeneSticker = true; malen(); },
     neustart: async () => { if (!await ask({ title: 'Alle Häkchen entfernen?', text: 'Die Texte bleiben stehen, alle Felder sind wieder offen.', ok: 'Häkchen entfernen', danger: true })) return; const k = { ...alt, felder: alt.felder.map(f => ({ ...f, an: false })) }; await uebernehmen(k); },
     weg: async () => { if (!await ask({ title: 'Karte löschen?', text: `„${alt.titel || 'Ohne Titel'}“ wird mit allen Feldern von diesem Gerät entfernt.`, ok: 'Löschen', danger: true })) return; try { await s.del(`karte/${alt.id}`); } catch (x) { return fail('Löschen hat nicht geklappt', x); } karten = karten.filter(k => k.id !== alt.id); l.remove(); zurueck(); toast('Karte gelöscht'); },
     ok: async b => {
       let felder; if (alt) { const u = umbauen(alt, e.sp, e.ze); if (u.weg.length && !await ask({ title: 'Nicht alle Felder passen', text: `Auf der kleineren Karte ${u.weg.length === 1 ? 'fällt ein Feld' : `fallen ${u.weg.length} Felder`} weg: ${u.weg.map(f => `„${f.t}“`).join(', ')}.`, ok: 'Trotzdem verkleinern', danger: true })) return; felder = u.felder; }
       else { const t = ideen(thema, e.sp * e.ze); felder = Array.from({ length: e.sp * e.ze }, (_, i) => ({ t: t[i] ?? '', an: false })); }
-      b.disabled = true; await uebernehmen({ ...e, titel: e.titel.trim(), fuss: e.fuss.trim(), felder, id: alt?.id ?? neueId(), erstellt: alt?.erstellt ?? Date.now() }); b.disabled = false;
+      b.disabled = true; await uebernehmen({ ...e, titel: e.titel.trim(), fuss: e.fuss.trim(), felder, thema: alt ? alt.thema : thema, id: alt?.id ?? neueId(), erstellt: alt?.erstellt ?? Date.now() }); b.disabled = false;
     },
   };
   async function uebernehmen(k) { if (!await sichern(k)) return; l.remove(); const i = karten.findIndex(x => x.id === k.id); if (i < 0) { karten.unshift(k); schreiben = thema === 'leer'; oeffnen(k); } else { karten[i] = offen = k; karte(true); } }
