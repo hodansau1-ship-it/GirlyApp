@@ -8,7 +8,7 @@ export default {
   // Neuestes Foto im Bilderrahmen, dazu ein Satz zum heutigen Tag
   async kachel() {
     const d = await jahrDaten(), s = await d.getMeta('settings'), e = await d.latest(), name = s?.appName || 'Mein Jahr'; URL.revokeObjectURL(url); url = '';
-if (!e) return { name, text: 'Jeden Tag ein kleiner Moment', ding: `<span class="rahmen">${SYMBOL}</span>` };
+    if (!e) return { name, text: 'Jeden Tag ein kleiner Moment', ding: `<span class="rahmen">${SYMBOL}</span>` };
     url = URL.createObjectURL(e.thumb); const i = new Image(); i.src = url; const quer = await i.decode().then(() => i.naturalWidth > i.naturalHeight, () => false);
     return { name, foto: true, text: e.date === today() ? 'Heute ist festgehalten' : 'Heute noch kein Moment', ding: `<span class="rahmen ${quer ? 'quer' : ''}"><img src="${esc(url)}" alt=""></span>` };
   },
