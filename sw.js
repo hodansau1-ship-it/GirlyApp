@@ -1,9 +1,15 @@
 // Offline-Nutzung und Mitteilungen. Bei jeder neuen Fassung STAND erhöhen. Erinnerungen liegen woanders und bleiben unberührt.
-const STAND = 'mein-jahr-1.4.0';
-const FILES = ['./', 'index.html', 'style.css', 'app.js', 'config.js', 'pin.js', 'push.js', 'db.js', 'store.js', 'engine.js', 'media.js', 'backup.js', 'book.js', 'mediabunny.js', 'aac.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
-  ...['morgenlicht', 'sommerabend', 'spieluhr', 'wellen', 'schneeflocken'].map(n => `musik/${n}.mp3`)];
+const STAND = 'girlyapp-2.0.0';
+// Jede Datei, die die App braucht. Fehlt hier eine, läuft sie ohne Internet nicht (test/huelle.cjs prüft das).
+const in_ = (ordner, namen) => namen.split(' ').map(n => `${ordner}/${n}`);
+const FILES = ['./', 'index.html', 'style.css', 'config.js', 'manifest.webmanifest', ...in_('icons', 'icon-180.png icon-192.png icon-512.png'),
+  ...in_('kern', 'start.js ui.js allgemein.js speicher.js sicherung.js archiv.js schutz.js pin.js symbol.js papier.css schrift/pacifico.woff2 schrift/dynapuff.woff2 schrift/patrick-hand.woff2'), 'apps/liste.js',
+  ...in_('apps/mein-jahr', 'kachel.js app.js style.css db.js store.js engine.js media.js book.js termine.js push.js mediabunny.js aac.js musik/morgenlicht.mp3 musik/sommerabend.mp3 musik/spieluhr.mp3 musik/wellen.mp3 musik/schneeflocken.mp3'),
+  ...in_('apps/journal', 'kachel.js'),
+  ...in_('apps/bingo', 'kachel.js'),
+];
 self.addEventListener('install', e => e.waitUntil(caches.open(STAND).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))));
-self.addEventListener('activate', e => e.waitUntil((async () => { for (const k of await caches.keys()) if (k.startsWith('mein-jahr-') && k !== STAND) await caches.delete(k); await self.clients.claim(); })()));
+self.addEventListener('activate', e => e.waitUntil((async () => { for (const k of await caches.keys()) if (/^(mein-jahr|girlyapp)-/.test(k) && k !== STAND) await caches.delete(k); await self.clients.claim(); })()));
 self.addEventListener('message', e => { if (e.data === 'aktualisieren') self.skipWaiting(); });
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== location.origin) return;

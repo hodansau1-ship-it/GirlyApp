@@ -1,19 +1,19 @@
 <!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8">
-<title>Mein Jahr</title>
-<meta name="claude:search" content="Foto- und Videotagebuch auf Deutsch: jeden Tag eine Erinnerung festhalten, im Monatskalender ansehen und daraus einen Film im Hochformat mit eigener Musik erstellen. Ruhige App-Oberfläche in Creme und Rosé mit vier Bereichen: Heute, Kalender, Mein Film, Einstellungen. Ähnlich wie 1 Second Everyday.">
+<title>GirlyApp</title>
+<meta name="claude:search" content="App-Sammlung auf Deutsch mit einer Startseite aus Kacheln in Creme und Rosé. Die Kachel Mein Jahr öffnet ein Foto- und Videotagebuch mit Kalender, Filmerstellung und Fotobuch. Kacheln für Journal und Bingo sind vorbereitet. Gemeinsame Einstellungen mit Backup und PIN.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#faf5ee">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Mein Jahr">
+<meta name="apple-mobile-web-app-title" content="GirlyApp">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="stylesheet" href="style.css">
 </head><body>
-<div id="app"><main id="main"></main><nav id="nav" aria-label="Hauptbereiche"></nav></div>
+<div id="app"><header id="kopf" hidden><button aria-label="Zurück zur Startseite"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m14.500 5-7 7 7 7"/></svg>GirlyApp</button></header><div id="buehne"></div></div>
 <div id="layers"></div><div id="toast" role="status" aria-live="polite"></div>
 <input type="file" id="pick-photo" accept="image/*" capture="environment" hidden>
 <input type="file" id="pick-video" accept="video/*" capture="environment" hidden>
@@ -21,5 +21,5 @@
 <input type="file" id="pick-music" accept="audio/*,.mp3,.m4a,.aac,.wav" multiple hidden>
 <input type="file" id="pick-backup" accept=".zip,application/zip" multiple hidden>
 <noscript>Bitte aktiviere JavaScript in den Safari-Einstellungen.</noscript>
-<script type="module" src="app.js"></script>
+<script type="module" src="kern/start.js"></script>
 </body></html>

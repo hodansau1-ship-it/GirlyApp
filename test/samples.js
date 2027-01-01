@@ -1,6 +1,6 @@
 // Erzeugt Testbilder, kurze Testvideos mit Ton und eine Testmelodie. Alles entsteht auf dem Gerät.
 import * as MB from '../mediabunny.js';
-import { support } from '../engine.js';
+import { support } from '../apps/mein-jahr/engine.js';
 const PAL = [['#f6d9c8', '#d99a8b', '#7c5147'], ['#f3e6cf', '#d8b58a', '#77593b'], ['#dfe4d6', '#a9b89b', '#53634a'], ['#f2d4d4', '#cf8f97', '#73434c'], ['#d9e2ea', '#98afc4', '#45586c']];
 const SHAPES = [[1200, 1600], [1600, 1200], [1080, 1920], [1400, 1400]];
 function scene(ctx, W, H, n, t = 0) {

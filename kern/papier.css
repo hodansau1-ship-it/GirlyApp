@@ -1,0 +1,8 @@
+/* Gemeinsames Aussehen für Journal und Bingo: gepunktetes Papier und Handlettering. Einbinden mit css: ['kern/papier.css', …] in der Kachel. */
+@font-face{font-family:Lettering;src:url(schrift/pacifico.woff2) format("woff2");font-display:block}
+@font-face{font-family:Bauchig;src:url(schrift/dynapuff.woff2) format("woff2");font-weight:700;font-display:block}
+@font-face{font-family:Hand;src:url(schrift/patrick-hand.woff2) format("woff2");font-display:block}
+.papier{--papier:#fffefb;--tinte:#2e2826;--punkt:#d9d2ca;background:radial-gradient(circle,var(--punkt) 1px,transparent 1.4px) 0 0/18px 18px,var(--papier);color:var(--tinte);font-family:Hand,"Bradley Hand",cursive}
+.lettering{font-family:Lettering,cursive;font-weight:400;letter-spacing:0}.bauchig{font-family:Bauchig,cursive;font-weight:700;letter-spacing:0}
+/* Mit Filzstift ausgemalt: <span class="filz" style="--f:#35b58f"> */
+.filz{background:repeating-linear-gradient(94deg,#fff3 0 2px,transparent 2px 5px,#0000000a 5px 6px,transparent 6px 9px),var(--f)}

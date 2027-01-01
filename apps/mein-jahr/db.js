@@ -34,6 +34,9 @@ export async function openData() {
   const raw = s => run([s], 'readonly', (o, k) => k(o(s).getAll()));
   const d = {
     entries: async () => (await raw('entries')).map(e => ({ ...e, id: e.date, date: e.date.slice(0, 10), thumb: new Blob([e.thumb], { type: 'image/jpeg' }) })),
+    // Neuester Eintrag für die Startseite, ohne alle anderen zu laden
+    async latest() { const k = (await run(['entries'], 'readonly', (o, r) => r(o('entries').getAllKeys()))).at(-1), e = k && await run(['entries'], 'readonly', (o, r) => r(o('entries').get(k))); return e ? { date: e.date.slice(0, 10), thumb: new Blob([e.thumb], { type: 'image/jpeg' }) } : null; },
+    count: () => run(['entries'], 'readonly', (o, r) => r(o('entries').count())),
     music: async () => (await raw('music')).sort((a, b) => a.pos - b.pos),
     async media(key, type) { const b = await run(['media'], 'readonly', (o, r) => r(o('media').get(key))); if (!b) throw new Error('Diese Aufnahme wurde auf dem Gerät nicht gefunden.'); return new Blob([b], { type }); },
     // Angaben und Aufnahme werden zusammen gespeichert oder gar nicht. `old` ist der bisherige Schlüssel, falls sich der Tag geändert hat.

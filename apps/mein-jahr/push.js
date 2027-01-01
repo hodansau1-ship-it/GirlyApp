@@ -1,5 +1,5 @@
 // Anmeldung für die tägliche Mitteilung. Übertragen werden nur technische Geräteadresse, Uhrzeit und Zeitzone.
-import { PUSH_URL } from './config.js';
+import { PUSH_URL } from '../../config.js';
 const reg = () => navigator.serviceWorker.ready, b64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function call(path, body) {
   let r; try { r = await fetch(PUSH_URL + path, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}); } catch { throw new Error('Der Versanddienst ist gerade nicht erreichbar. Bist du mit dem Internet verbunden?'); }

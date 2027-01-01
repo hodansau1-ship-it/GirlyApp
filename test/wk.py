@@ -20,7 +20,7 @@ for _ in range(60):   # wartet, bis der Testbrowser bereit ist
 try:
     s=c('POST','/session',{'capabilities':{'alwaysMatch':{'webkitgtk:browserOptions':{'binary':'/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/MiniBrowser','args':['--automation']}}}})
     i='/session/'+s['sessionId'];print(s['capabilities'].get('browserName'),s['capabilities'].get('browserVersion'))
-    c('POST',i+'/timeouts',{'script':140000});c('POST',i+'/url',{'url':'http://127.0.0.1:%d/'%srv.server_port})
+    c('POST',i+'/timeouts',{'script':140000});c('POST',i+'/url',{'url':'http://127.0.0.1:%d/#mein-jahr'%srv.server_port})
     js=open(sys.argv[1]).read()
     print(json.dumps(c('POST',i+'/execute/async',{'script':'const done=arguments[arguments.length-1];(async()=>{'+js+'})().then(done,e=>done({fehler:String(e),stack:e&&e.stack}))','args':[]}),indent=1,ensure_ascii=False))
     c('DELETE',i)
