@@ -1,4 +1,4 @@
-// Alle Daten liegen nur auf diesem Gerät. Demo und echte Daten haben getrennte Datenbanken.
+// Alle Daten liegen nur auf diesem Gerät.
 // Aufnahmen werden als reine Bytes gespeichert: Safari kann Blob-Objekte in IndexedDB nicht überall zuverlässig ablegen
 // (etwa im privaten Modus). Angaben und Aufnahmen sind getrennt, damit nie alle Aufnahmen gleichzeitig geladen werden.
 const VERSION = 2;
@@ -7,8 +7,8 @@ const upgrade = (db, from) => {   // künftige Versionen ergänzen hier Schritte
   if (from < 2) db.createObjectStore('media');
 };
 const bytes = b => b.arrayBuffer();
-export async function openData(demo) {
-  const name = demo ? 'meinjahr-demo' : 'meinjahr';
+export async function openData() {
+  const name = 'meinjahr';
   const db = await new Promise((res, rej) => {
     const r = indexedDB.open(name, VERSION);
     r.onupgradeneeded = e => upgrade(r.result, e.oldVersion);
@@ -23,7 +23,6 @@ export async function openData(demo) {
   });
   const raw = s => run([s], 'readonly', (o, k) => k(o(s).getAll()));
   const d = {
-    demo,
     entries: async () => (await raw('entries')).map(e => ({ ...e, thumb: new Blob([e.thumb], { type: 'image/jpeg' }) })),
     music: async () => (await raw('music')).sort((a, b) => a.pos - b.pos),
     async media(key, type) { const b = await run(['media'], 'readonly', (o, r) => r(o('media').get(key))); if (!b) throw new Error('Diese Aufnahme wurde auf dem Gerät nicht gefunden.'); return new Blob([b], { type }); },

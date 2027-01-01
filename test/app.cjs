@@ -7,7 +7,7 @@ const shot=n=>p.waitForTimeout(450).then(()=>p.screenshot({path:`/tmp/shots/${n}
 await p.goto(url);await p.waitForSelector('.welcome');await shot('01-willkommen');await p.fill('#wname','Test');await p.click('.welcome .main');await shot('02-heute-leer');
 ok('Begrüßung',(await txt('h1')).includes('Test'));
 const save=async()=>{await p.waitForSelector('[data-save]:not([disabled])');await p.click('[data-save]');await p.waitForSelector('[data-save]',{state:'detached'})};
-await p.setInputFiles('#pick-photo',root+'/demo/f4.jpg');await p.waitForSelector('[data-save]:not([disabled])');await p.fill('textarea','Hallo <b>Welt</b>');await shot('03-foto');await save();
+await p.setInputFiles('#pick-photo',root+'/test/bilder/f4.jpg');await p.waitForSelector('[data-save]:not([disabled])');await p.fill('textarea','Hallo <b>Welt</b>');await shot('03-foto');await save();
 ok('Foto gespeichert',(await txt('.ring b'))==='1');ok('Notiz sicher',(await txt('.hero .cap')).includes('<b>'));
 await tab('kalender');const prev=await p.evaluate(()=>{const d=new Date(Date.now()-864e5);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,0)}-${String(d.getDate()).padStart(2,0)}`});
 await p.setInputFiles('#pick-library','/tmp/long.mp4');await p.waitForSelector('#strip canvas:nth-of-type(7)');await p.evaluate(()=>{const r=document.querySelector('#from');r.value=5;r.dispatchEvent(new Event('input'));r.dispatchEvent(new Event('change'))});await p.click('#len [data-v="1.5"]');await p.fill('#day',prev);await shot('04-video');await save();
@@ -19,8 +19,12 @@ await p.click('[data-act=wipe]');await p.click('[data-y]');await p.click('[data-
 await p.setInputFiles('#pick-backup','/tmp/bk.zip');await p.click('[data-y]');await p.waitForFunction(()=>document.querySelector('.hero img'));await tab('mehr');ok('Backup wiederhergestellt',(await p.waitForFunction(()=>/für 2 Er/.test(document.querySelector('#space')?.textContent)))&&1);
 fs.writeFileSync('/tmp/bad.zip',(()=>{const x=fs.readFileSync('/tmp/bk.zip');x[x.length>>1]^=255;return x})());await p.setInputFiles('#pick-backup','/tmp/bad.zip');await p.waitForSelector('text=/beschädigt/');ok('Defektes Backup erkannt',1);await p.click('[data-y]');
 [dl]=await Promise.all([p.waitForEvent('download'),p.click('[data-act=remind]')]);await dl.saveAs('/tmp/r.ics');ok('Kalenderdatei',/RRULE:FREQ=DAILY/.test(fs.readFileSync('/tmp/r.ics','utf8')));
-// Demo
-await p.click('[data-act=demo-on]');await p.waitForSelector('#demo:not([hidden])',{timeout:60000});await shot('06-demo-heute');ok('30 Beispiele',(await txt('.ring b'))==='30',await txt('.facts'));
+// Umstieg von einer Fassung mit Demo
+await p.evaluate(()=>new Promise(r=>{localStorage.mjDemo='1';const q=indexedDB.open('meinjahr-demo',2);q.onupgradeneeded=()=>q.result.createObjectStore('entries');q.onsuccess=()=>{q.result.close();r()}}));await p.reload();await p.waitForSelector('.hero img');await p.waitForTimeout(400);
+ok('Umstieg: eigene Erinnerung da, Demo weg',(await txt('.ring b'))==='1'&&await p.evaluate(async()=>!localStorage.mjDemo&&!(await indexedDB.databases()).some(d=>d.name==='meinjahr-demo')));
+await tab('mehr');ok('Keine Demo sichtbar',!/Demo|Ausprobieren/.test(await txt('#app')));
+// Viele Erinnerungen
+await p.clock.setFixedTime(new Date('2027-02-03T12:00:00'));await p.evaluate(async()=>(await import('./test/seed.js')).seed());await p.reload();await p.waitForSelector('.ring');await shot('06-heute');ok('30 Beispiele',(await txt('.ring b'))==='30',await txt('.facts'));
 await tab('kalender');await p.click('[data-n="-1"]');await shot('07-kalender');ok('3 fehlende Tage',(await p.locator('.day.miss').count())===3,await p.locator('.day.miss').count()+' ');
 await p.click('[data-act=jump]');await shot('08-jahre');await p.click('[data-x]');
 await p.locator('.day.has').nth(3).click();await shot('09-vollbild');await p.evaluate(()=>{const t=document.querySelector('.track');t.scrollLeft+=t.clientWidth});await p.waitForTimeout(400);ok('Wischen',(await p.locator('.slidep .fg').count())===3);await p.click('.vtop [data-x]');
@@ -31,8 +35,7 @@ await p.click('[data-act=export]');await p.waitForSelector('.result',{timeout:90
 await p.selectOption('nav~*,[data-range=year]',{index:0}).catch(()=>{});await p.click('[data-k=monat]');await p.click('[data-k=frei]');ok('Zeitraum',(await p.locator('[data-range=from]').count())===1);
 await tab('mehr');await p.selectOption('[data-set=mode]','dark');await shot('14-dunkel');await tab('heute');await shot('15-heute-dunkel');await p.evaluate(()=>0);
 const over=await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth);ok('Nichts ragt heraus',!over);
-await tab('mehr');await p.click('[data-act=demo-del]');await p.click('[data-y]');await p.waitForSelector('#demo',{state:'hidden'});await p.waitForFunction(()=>document.querySelector('.ring b')?.textContent==='1');ok('Demo gelöscht, echte Daten unberührt',1);
-await p.setViewportSize({width:820,height:1100});await p.click('nav [data-k=mehr]');await p.click('[data-act=demo-on]');await p.waitForSelector('#demo:not([hidden])',{timeout:60000});await shot('20-ipad-heute');await tab('kalender');await p.click('[data-n="-1"]');await shot('21-ipad-kalender');await tab('film');await shot('22-ipad-film');
+await p.setViewportSize({width:820,height:1100});await tab('heute');await shot('20-ipad-heute');await tab('kalender');await p.click('[data-n="-1"]');await shot('21-ipad-kalender');await tab('film');await shot('22-ipad-film');
 await p.setViewportSize({width:360,height:640});await tab('heute');await shot('23-klein');
 console.log(bad?bad+' Fehler':'alles ok');await b.close();srv.close();process.exit(bad?1:0)});
 process.on('unhandledRejection',e=>{console.log('ABBRUCH',e.message.slice(0,900));process.exit(1)});

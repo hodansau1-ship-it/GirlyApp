@@ -382,11 +382,26 @@ export async function exportFilm({ items, music = [], settings = {}, onProgress 
     return { blob, stats, job };
   }
 }
+// Übergibt den Ton in Stücken von genau 1024 Werten, so groß wie ein AAC-Paket.
+// Bei größeren Stücken vergibt WebKit mehreren Paketen dieselbe Zeitmarke.
+function audioFeed(src) {
+  const N = 1024, buf = new Float32Array(2 * N); let fill = 0, pos = 0;
+  const flush = async len => {
+    const data = new Float32Array(2 * len); data.set(buf.subarray(0, len)); data.set(buf.subarray(N, N + len), len);
+    const a = new MB.AudioSample({ data, format: 'f32-planar', numberOfChannels: 2, sampleRate: RATE, timestamp: pos / RATE }); pos += len; fill = 0;
+    try { await src.add(a); } finally { a.close(); }
+  };
+  return async (ab, last) => {
+    const L = ab.getChannelData(0), R = ab.getChannelData(1);
+    for (let o = 0; o < L.length;) { const k = Math.min(N - fill, L.length - o); buf.set(L.subarray(o, o + k), fill); buf.set(R.subarray(o, o + k), N + fill); fill += k; o += k; if (fill === N) await flush(N); }
+    if (last && fill) await flush(fill);
+  };
+}
 async function join(tl, music, s, enc, job, n, signal, onProgress) {
   await store.drop(job + '/out/');
   const file = new PagedFile(job + '/out/'), slow = 'Ton und Bild lassen sich nicht zusammenfügen';
   const out = new MB.Output({ format: new MB.Mp4OutputFormat({ fastStart: false }), target: new MB.StreamTarget(new WritableStream({ write: c => file.write(c) }), { chunked: true, chunkSize: 1024 * 1024 }) });
-  const vs = new MB.EncodedVideoPacketSource(family(enc.codec)), as = new MB.AudioBufferSource({ codec: 'aac', bitrate: 160000 });
+  const vs = new MB.EncodedVideoPacketSource(family(enc.codec)), as = new MB.AudioSampleSource({ codec: 'aac', bitrate: 160000 }), feed = audioFeed(as);
   out.addVideoTrack(vs, { frameRate: FPS }); out.addAudioTrack(as);
   try {
     await guard(out.start(), 15000, slow);
@@ -398,7 +413,7 @@ async function join(tl, music, s, enc, job, n, signal, onProgress) {
       const ab = (await audio.next()).value;
       await guard(Promise.all([
         (async () => { for await (const p of new MB.EncodedPacketSink(track).packets()) await vs.add(p.clone({ timestamp: p.timestamp + i * SEG }), meta); if (i === n - 1) vs.close(); })(),
-        (async () => { if (ab) await as.add(ab); if (i === n - 1) as.close(); })(),
+        (async () => { if (ab) await feed(ab, i === n - 1); if (i === n - 1) as.close(); })(),
       ]), 45000, slow);
       input.dispose();
       onProgress({ phase: 'ton', done: i + 1, total: n });

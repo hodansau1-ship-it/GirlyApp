@@ -1,5 +1,5 @@
 const {chromium}=require('/opt/node22/lib/node_modules/playwright'),fs=require('fs'),http=require('http'),{execSync:X}=require('child_process');
-const D=__dirname+'/../demo/';const srv=http.createServer((q,r)=>{r.setHeader('content-type',q.url.endsWith('js')?'text/javascript':'text/html');if(q.url.includes('favicon'))return r.end();r.end(fs.readFileSync(__dirname+(q.url=='/'?'/gen.html':q.url)))}).listen(0,async()=>{
+const D=__dirname+'/bilder/';const srv=http.createServer((q,r)=>{r.setHeader('content-type',q.url.endsWith('js')?'text/javascript':'text/html');if(q.url.includes('favicon'))return r.end();r.end(fs.readFileSync(__dirname+(q.url=='/'?'/gen.html':q.url)))}).listen(0,async()=>{
 const b=await chromium.launch({executablePath:'/usr/bin/google-chrome'}),p=await b.newPage();await p.goto('http://localhost:'+srv.address().port);await p.waitForFunction('window.ok');
 const sh=(...a)=>p.evaluate(a=>shot(...a),a).then(s=>Buffer.from(s,'base64'));
 const sizes=[[1080,1440],[1440,1080],[1080,1920],[1200,1200]];let k=0;

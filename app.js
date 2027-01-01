@@ -27,8 +27,8 @@ const parts = s => s.split('-').map(Number), utc = s => { const [y, m, d] = part
 const daysIn = (y, m) => new Date(y, m, 0).getDate(), long = s => { const [y, m, d] = parts(s); return `${d}. ${MON[m - 1]} ${y}`; }, wday = s => DAYS[(utc(s) + 4) % 7];
 const mins = s => `${Math.floor(Math.round(s) / 60)}:${z(Math.round(s) % 60)}`, mb = b => b > 1e9 ? `${(b / 1e9).toFixed(1).replace('.', ',')} GB` : `${Math.max(b ? 1 : 0, Math.round(b / 1e6))} MB`;
 const PRE = { name: '', appName: 'Mein Jahr', start: '2027-01-01', scheme: 'creme', mode: 'auto', time: '20:00', film: { photoSeconds: 2, transition: true, blur: true, showDate: true, showMonths: true, title: '', outro: 'Bis zum nächsten Jahr', musicVolume: .8, videoVolume: .5, hd: true } };
-const S = { tab: 'heute', data: null, set: null, entries: new Map(), music: [], urls: new Map(), cal: null, range: { kind: 'jahr' }, preview: null, demoToday: null };
-const today = () => S.demoToday ?? toIso(new Date());
+const S = { tab: 'heute', data: null, set: null, entries: new Map(), music: [], urls: new Map(), cal: null, range: { kind: 'jahr' }, preview: null };
+const today = () => toIso(new Date());
 const sorted = () => [...S.entries.values()].sort((a, b) => a.date < b.date ? -1 : 1);
 
 // ---------- Grundbausteine ----------
@@ -53,11 +53,11 @@ async function deliver(blob, filename) {
 }
 
 // ---------- Daten ----------
-async function load(demo) {
-  S.data = await openData(demo); const st = await S.data.getMeta('settings') ?? {};
+async function load() {
+  S.data = await openData(); const st = await S.data.getMeta('settings') ?? {};
   S.set = { ...PRE, ...st, film: { ...PRE.film, ...st.film } };
   await reload();
-  S.urls.forEach(u => URL.revokeObjectURL(u)); S.urls.clear(); S.demoToday = demo ? await S.data.getMeta('today') : null; S.cal = null; S.range = { kind: 'jahr' }; look();
+  S.urls.forEach(u => URL.revokeObjectURL(u)); S.urls.clear(); S.cal = null; S.range = { kind: 'jahr' }; look();
 }
 // `load` holt die eigentliche Aufnahme erst dann, wenn sie gebraucht wird.
 async function reload() { const d = S.data; S.entries = new Map((await d.entries()).map(e => [e.date, { ...e, load: () => d.media(e.date, e.type) }])); S.music = (await d.music()).map(m => ({ ...m, load: () => d.media('musik:' + m.id, m.type) })); }
@@ -76,7 +76,7 @@ function yearStats() {
 
 // Hinweis auf ein fälliges Backup, höchstens einmal im Monat.
 function nudge() {
-  if (S.data.demo || S.entries.size < 5) return ''; const t = toIso(new Date()), since = S.lastBackup ? utc(t) - utc(S.lastBackup) : 99;
+  if (S.entries.size < 5) return ''; const t = toIso(new Date()), since = S.lastBackup ? utc(t) - utc(S.lastBackup) : 99;
   return since > 30 ? `<button class="card row" style="margin-top:14px" data-act="backup">${ic('share')}<span>Zeit für ein Backup<small>${S.lastBackup ? `Das letzte war am ${long(S.lastBackup)}` : 'Sichere deine Erinnerungen in der Dateien-App'}</small></span>${ic('right')}</button>` : '';
 }
 const STEPS = `<ol><li>Öffne diese Seite in <b>Safari</b>.</li><li>Tippe auf das Teilen-Symbol (ein Quadrat mit Pfeil nach oben). Falls du es nicht siehst, tippe zuerst auf die drei Punkte.</li><li>Wähle <b>Zum Home-Bildschirm</b> und dann <b>Hinzufügen</b>.</li><li>Öffne die App ab jetzt nur noch über ihr neues Symbol.</li></ol>`;
@@ -119,18 +119,16 @@ const pages = {
     const s = S.set, set = (k, l, type, x = '') => `<label class="row"><span>${l}</span><input type="${type}" data-set="${k}" value="${esc(s[k])}" ${x}></label>`, opt = (k, l, o) => `<label class="row"><span>${l}</span><select data-set="${k}">${o.map(([v, t]) => `<option value="${v}" ${s[k] === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`, act = (a, i, l, sub = '', c = '') => `<button class="row" data-act="${a}">${ic(i)}<span style="${c}">${l}${sub ? `<small>${sub}</small>` : ''}</span>${ic('right')}</button>`;
     return `<div class="page"><h1>Einstellungen</h1><h2 class="sec">Persönlich</h2><div class="card list">${set('name', 'Dein Name', 'text', 'maxlength="30" placeholder="Name"')}${set('appName', 'Name der App', 'text', 'maxlength="24"')}${set('start', 'Startdatum', 'date')}</div>
     <h2 class="sec">Aussehen</h2><div class="card list">${opt('scheme', 'Farben', [['creme', 'Creme und Rosé'], ['rose', 'Mehr Rosé'], ['karamell', 'Karamell']])}${opt('mode', 'Darstellung', [['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']])}</div>
-    <h2 class="sec">Tägliche Erinnerung</h2><div class="card list">${set('time', 'Uhrzeit', 'time')}${act('remind', 'cal', 'In den Apple-Kalender übernehmen', 'Täglicher Termin, dazu jeden Monat ein Hinweis auf das Backup')}${PUSH_URL && !PREVIEW && !S.data.demo ? `<label class="row"><span>Mitteilung aufs Gerät<small>${INSTALLED || !IOS ? 'Erinnert dich täglich zur gewählten Uhrzeit. Dafür kennt der Versanddienst nur die Uhrzeit und eine technische Adresse deines Geräts.' : 'Geht erst, wenn die App auf dem Home-Bildschirm liegt'}</small></span><input class="sw" type="checkbox" id="push" ${S.push ? 'checked' : ''} ${INSTALLED || !IOS ? '' : 'disabled'}></label>` : ''}</div><p class="soft small" style="margin:10px 6px 0">Zum Ausschalten oder Ändern löschst du den Termin in der Kalender-App mit „Alle zukünftigen Ereignisse“.</p>
+    <h2 class="sec">Tägliche Erinnerung</h2><div class="card list">${set('time', 'Uhrzeit', 'time')}${act('remind', 'cal', 'In den Apple-Kalender übernehmen', 'Täglicher Termin, dazu jeden Monat ein Hinweis auf das Backup')}${PUSH_URL && !PREVIEW ? `<label class="row"><span>Mitteilung aufs Gerät<small>${INSTALLED || !IOS ? 'Erinnert dich täglich zur gewählten Uhrzeit. Dafür kennt der Versanddienst nur die Uhrzeit und eine technische Adresse deines Geräts.' : 'Geht erst, wenn die App auf dem Home-Bildschirm liegt'}</small></span><input class="sw" type="checkbox" id="push" ${S.push ? 'checked' : ''} ${INSTALLED || !IOS ? '' : 'disabled'}></label>` : ''}</div><p class="soft small" style="margin:10px 6px 0">Zum Ausschalten oder Ändern löschst du den Termin in der Kalender-App mit „Alle zukünftigen Ereignisse“.</p>
     <h2 class="sec">Sicherung</h2><div class="card list">${act('backup', 'share', 'Backup erstellen', S.lastBackup ? `Zuletzt am ${long(S.lastBackup)}` : 'Noch kein Backup erstellt')}${act('restore', 'down', 'Backup einlesen', 'Ergänzt fehlende Tage und überschreibt nichts')}<div class="row"><span>Belegter Speicher<small id="space">Wird berechnet …</small></span></div></div><p class="soft small" style="margin:10px 6px 0">Alles liegt nur auf diesem Gerät. iOS kann solche Daten in seltenen Fällen löschen, deshalb ist ein regelmäßiges Backup wichtig.</p>
-    ${S.data.demo ? '' : `<h2 class="sec">Schutz</h2><div class="card list">${act('pin', 'heart', S.pin ? 'PIN ausschalten' : 'PIN einrichten', S.pin ? 'Die App ist mit einer PIN geschützt' : 'Fragt beim Öffnen nach vier Ziffern')}</div>`}
-    <h2 class="sec">Ausprobieren</h2><div class="card list">${S.data.demo ? act('demo-off', 'heart', 'Demo verlassen', 'Zurück zu deinen eigenen Erinnerungen') + act('demo-del', 'bin', 'Demo-Daten löschen', 'Deine eigenen Erinnerungen bleiben unberührt') : act('demo-on', 'film', 'Demo öffnen', '30 Beispielerinnerungen, getrennt von deinen eigenen')}</div>
-    <h2 class="sec">Über die App</h2><div class="card list">${PREVIEW ? '<div class="row"><span>Private Vorschau<small>Das Symbol auf dem Home-Bildschirm und die Nutzung ohne Internet gibt es nur in der fertigen App.</small></span></div>' : INSTALLED || !IOS ? '' : act('install', 'up', 'Zum Home-Bildschirm hinzufügen')}<div class="row"><span>Fassung</span><span class="soft" style="flex:none">${VERSION}</span></div>${act('check', 'gear', 'Gerät prüfen', 'Zeigt, ob der Filmexport hier möglich ist')}${S.data.demo ? '' : act('wipe', 'bin', 'Alles löschen', 'Entfernt alle Erinnerungen von diesem Gerät')}</div></div>`;
+    <h2 class="sec">Schutz</h2><div class="card list">${act('pin', 'heart', S.pin ? 'PIN ausschalten' : 'PIN einrichten', S.pin ? 'Die App ist mit einer PIN geschützt' : 'Fragt beim Öffnen nach vier Ziffern')}</div>
+    <h2 class="sec">Über die App</h2><div class="card list">${PREVIEW ? '<div class="row"><span>Private Vorschau<small>Das Symbol auf dem Home-Bildschirm und die Nutzung ohne Internet gibt es nur in der fertigen App.</small></span></div>' : INSTALLED || !IOS ? '' : act('install', 'up', 'Zum Home-Bildschirm hinzufügen')}<div class="row"><span>Fassung</span><span class="soft" style="flex:none">${VERSION}</span></div>${act('check', 'gear', 'Gerät prüfen', 'Zeigt, ob der Filmexport hier möglich ist')}${act('wipe', 'bin', 'Alles löschen', 'Entfernt alle Erinnerungen von diesem Gerät')}</div></div>`;
   },
 };
 const TABS = [['heute', 'sun', 'Heute'], ['kalender', 'cal', 'Kalender'], ['film', 'film', 'Mein Film'], ['mehr', 'gear', 'Einstellungen']];
 function draw(keep) {
   stopPreview(); stopListen(); const m = $('#main'), y = keep ? m.scrollTop : 0; m.innerHTML = pages[S.tab](); m.scrollTop = y; if (keep) $('.page', m).style.animation = 'none';
   $('#nav').innerHTML = TABS.map(([k, i, l]) => `<button data-act="tab" data-k="${k}" ${k === S.tab ? 'aria-current="page"' : ''}>${ic(i)}${l}</button>`).join('');
-  const d = $('#demo'); d.hidden = !S.data.demo; if (S.data.demo) d.innerHTML = `<span>Demo, heute ist der ${esc(long(today()).replace(/ \d+$/, ''))}</span><button data-act="demo-off">Verlassen</button>`;
   document.title = S.set.appName || 'Mein Jahr';
   if (S.tab === 'kalender') swipe($('#grid')); if (S.tab === 'mehr') space();
 }
@@ -287,39 +285,23 @@ $('#pick-music').addEventListener('change', async e => {
     await S.data.putMusic({ id: crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`, name: f.name.replace(/\.\w+$/, ''), duration, pos: (S.music.at(-1)?.pos ?? 0) + 1, blob: f }); await reload(); } catch (x) { await fail('Musik nicht hinzugefügt', x); } } draw(true);
 });
 
-// ---------- Sicherung und Demo ----------
+// ---------- Sicherung ----------
 $('#pick-backup').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f) return; const b = busy('Backup wird geprüft');
   try { const r = await readBackup(f, (i, n) => b.set(i / n)), neu = r.entries.filter(x => !S.entries.has(x.date)), mus = r.music.filter(x => !S.music.some(m => m.id === x.id)); b.end();
     if (!await ask({ title: 'Backup einlesen?', text: `${r.entries.length} Erinnerungen gefunden, ${neu.length} davon fehlen hier und werden ergänzt. Vorhandene Tage bleiben unverändert.`, ok: 'Ergänzen' })) return;
-    for (const x of neu) await S.data.putEntry(x); for (const x of mus) await S.data.putMusic(x); if (!S.set.name) await S.data.setMeta('settings', { ...S.set, ...r.settings }); await load(S.data.demo); draw(); toast(`${neu.length} Erinnerungen ergänzt`);
+    for (const x of neu) await S.data.putEntry(x); for (const x of mus) await S.data.putMusic(x); if (!S.set.name) await S.data.setMeta('settings', { ...S.set, ...r.settings }); await load(); draw(); toast(`${neu.length} Erinnerungen ergänzt`);
   } catch (x) { b.end(); fail('Backup nicht eingelesen', x); }
 });
 async function backup() {
   if (!S.entries.size) return toast('Es gibt noch keine Erinnerungen zum Sichern.'); const b = busy('Backup wird erstellt'); let zip;
   try { zip = await makeBackup({ entries: sorted(), music: S.music, settings: S.set }, (i, n) => b.set(i / n)); } catch (e) { b.end(); return fail('Backup nicht erstellt', e); } b.end();
   // Ein eigener Fingertipp ist nötig, damit iOS das Teilen-Menü öffnet.
-  if (await ask({ title: 'Backup ist bereit', text: `${S.entries.size} Erinnerungen, ${mb(zip.size)}. Wähle gleich „In Dateien sichern“.`, ok: 'In Dateien sichern' })) try { if (await deliver(zip, `${S.data.demo ? 'Demo' : 'Mein-Jahr'}-Backup-${toIso(new Date())}.zip`)) { S.lastBackup = toIso(new Date()); await S.data.setMeta('backup', S.lastBackup); draw(true); } } catch (e) { fail('Backup nicht gesichert', e); }
+  if (await ask({ title: 'Backup ist bereit', text: `${S.entries.size} Erinnerungen, ${mb(zip.size)}. Wähle gleich „In Dateien sichern“.`, ok: 'In Dateien sichern' })) try { if (await deliver(zip, `Mein-Jahr-Backup-${toIso(new Date())}.zip`)) { S.lastBackup = toIso(new Date()); await S.data.setMeta('backup', S.lastBackup); draw(true); } } catch (e) { fail('Backup nicht gesichert', e); }
 }
-async function demoOn() {
-  const d = await openData(true);
-  if (!(await d.entries()).length) {
-    const b = busy('Demo wird vorbereitet');
-    try {
-      const real = toIso(new Date()), y = real.slice(0, 4), now = real < `${y}-02-03` ? `${y}-02-03` : real, get = async (f, type) => { const r = await fetch('demo/' + f); if (!r.ok) throw new Error('Die Beispieldateien konnten nicht geladen werden. Bist du mit dem Internet verbunden?'); return new Blob([await r.arrayBuffer()], { type }); };
-      const NOTE = { 0: 'Spaziergang am Meer', 2: 'Erster Kaffee im neuen Jahr', 5: 'Blumen für mich', 9: 'Lichter in der Stadt', 13: 'Ruhe im Wald', 18: 'Ein Abend bei Kerzenlicht', 24: 'Endlich Schnee!' }, missing = [6, 15, 21], list = [], cache = {}; let ph = 0, vi = 0, n = 0;
-      for (let i = 0; i < 33; i++) { if (missing.includes(i)) continue; const video = n % 5 === 3, file = video ? `v${vi++ % 6}.mp4` : `f${ph++ * 3 % 16}.jpg`; let c = cache[file];
-        if (!c) { const blob = await get(file, video ? 'video/mp4' : 'image/jpeg'); let t; if (video) { const v = await openVideo(blob); t = await v.thumb(.5); v.close(); } else t = await photoThumb(blob); c = cache[file] = { blob, thumb: t }; }
-        list.push({ date: add(now, i - 33), kind: video ? 'video' : 'photo', ...c, note: NOTE[n] ?? '', updated: 1, ...(video ? { start: .5, seconds: [1, 1.5, 2][vi % 3] } : {}) }); b.set(++n / 31); }
-      for (const x of list) await d.putEntry(x); await addTune('morgenlicht', d, 1);
-      await d.setMeta('today', now); await d.setMeta('settings', { ...PRE, name: S.set?.name ?? '', scheme: S.set?.scheme ?? 'creme', mode: S.set?.mode ?? 'auto', start: add(now, -33) });
-    } catch (e) { b.end(); await d.clear(); return fail('Die Demo konnte nicht starten', e); } b.end();
-  }
-  try { localStorage.mjDemo = '1'; } catch { /* egal */ } $('.welcome')?.remove(); await load(true); S.lastBackup = await S.data.getMeta('backup'); S.tab = 'heute'; draw();
-}
-async function demoOff() { try { delete localStorage.mjDemo; } catch { /* egal */ } await load(false); S.lastBackup = await S.data.getMeta('backup'); S.open = await S.data.getMeta('open'); S.tab = 'heute'; draw(); if (!await S.data.getMeta('welcomed')) welcome(); }
+async function start() { await load(); S.lastBackup = await S.data.getMeta('backup'); S.open = await S.data.getMeta('open'); S.tab = 'heute'; draw(); if (!await S.data.getMeta('welcomed')) welcome(); }
 function welcome() {
-  const l = layer(`<div>${ICON}<h1>Mein Jahr</h1><p class="soft" style="margin-top:12px">Jeden Tag ein kleiner Moment.<br>Am Ende des Jahres dein eigener Film.</p>${!PREVIEW && IOS && !INSTALLED ? `<div class="install"><b>Zuerst auf den Home-Bildschirm</b>${STEPS}</div><button class="btn plain" style="margin-top:10px" data-here>Hier nur ausprobieren</button>` : ''}<form ${!PREVIEW && IOS && !INSTALLED ? 'hidden' : ''}><label>Wie heißt du?<input class="field" id="wname" maxlength="30" autocomplete="given-name" placeholder="Dein Name" style="margin-top:6px"></label><button class="btn main">Los geht’s</button><button type="button" class="btn plain" data-act="demo-on">Erst die Demo ansehen</button></form></div>`, 'welcome', 'Willkommen');
+  const l = layer(`<div>${ICON}<h1>Mein Jahr</h1><p class="soft" style="margin-top:12px">Jeden Tag ein kleiner Moment.<br>Am Ende des Jahres dein eigener Film.</p>${!PREVIEW && IOS && !INSTALLED ? `<div class="install"><b>Zuerst auf den Home-Bildschirm</b>${STEPS}</div><button class="btn plain" style="margin-top:10px" data-here>Hier nur ausprobieren</button>` : ''}<form ${!PREVIEW && IOS && !INSTALLED ? 'hidden' : ''}><label>Wie heißt du?<input class="field" id="wname" maxlength="30" autocomplete="given-name" placeholder="Dein Name" style="margin-top:6px"></label><button class="btn main">Los geht’s</button></form></div>`, 'welcome', 'Willkommen');
   const here = $('[data-here]', l); if (here) here.onclick = () => { here.remove(); $('.install', l).remove(); $('form', l).hidden = false; };
   $('form', l).onsubmit = async e => { e.preventDefault(); S.set.name = $('#wname', l).value.trim(); await saveSet(); await S.data.setMeta('welcomed', true); l.remove(); draw(); addTune('morgenlicht').then(reload).catch(() => {}); };
 }
@@ -362,9 +344,8 @@ const acts = {
   'music-up': async d => { const i = S.music.findIndex(m => m.id === d.id); [S.music[i - 1], S.music[i]] = [S.music[i], S.music[i - 1]]; S.music.forEach((m, k) => { m.pos = k + 1; }); await S.data.sortMusic(S.music.map(({ load, ...m }) => m)); draw(true); },
   'music-del': async d => { const m = S.music.find(x => x.id === d.id); if (await ask({ title: 'Musik entfernen?', text: `„${m.name}“ wird aus der App entfernt. Die Originaldatei bleibt erhalten.`, ok: 'Entfernen', danger: true })) { await S.data.delMusic(d.id); S.music = S.music.filter(x => x !== m); draw(true); } },
   remind: async () => { try { if (await deliver(new Blob([reminderFile(S.set.time, S.set.appName)], { type: 'text/calendar' }), 'Mein-Jahr-Erinnerung.ics')) toast('Öffne die Datei und tippe auf „Alle hinzufügen“.'); } catch (e) { fail('Erinnerung nicht erstellt', e); } },
-  backup, restore: () => { const i = $('#pick-backup'); i.value = ''; i.click(); }, 'demo-on': demoOn, 'demo-off': demoOff,
-  'demo-del': async () => { if (await ask({ title: 'Demo-Daten löschen?', text: 'Alle Beispiele werden entfernt. Deine eigenen Erinnerungen bleiben unberührt.', ok: 'Demo löschen', danger: true })) { await S.data.clear(); await clearWork(); await demoOff(); toast('Demo gelöscht'); } },
-  wipe: async () => { if (await ask({ title: 'Wirklich alles löschen?', text: `${S.entries.size} Erinnerungen und deine Musik werden von diesem Gerät entfernt.`, ok: 'Weiter', danger: true }) && await ask({ title: 'Hast du ein Backup?', text: 'Ohne Backup sind die Erinnerungen danach verloren.', ok: 'Endgültig löschen', danger: true })) { await S.data.clear(); await clearWork(); await demoOff(); } },
+  backup, restore: () => { const i = $('#pick-backup'); i.value = ''; i.click(); },
+  wipe: async () => { if (await ask({ title: 'Wirklich alles löschen?', text: `${S.entries.size} Erinnerungen und deine Musik werden von diesem Gerät entfernt.`, ok: 'Weiter', danger: true }) && await ask({ title: 'Hast du ein Backup?', text: 'Ohne Backup sind die Erinnerungen danach verloren.', ok: 'Endgültig löschen', danger: true })) { await S.data.clear(); await clearWork(); await start(); } },
   install: () => ask({ title: 'Auf den Home-Bildschirm', text: 'Tippe in Safari auf das Teilen-Symbol, dann auf „Zum Home-Bildschirm“ und „Hinzufügen“. Deine bisherigen Erinnerungen ziehen nicht automatisch um: Erstelle vorher ein Backup und lies es in der neuen App ein.', ok: 'Verstanden', no: '' }),
   pin: async () => {
     if (S.pin) { if (await unlock('Gib deine PIN ein', true)) { pin.clear(); S.pin = false; draw(true); toast('Die PIN ist ausgeschaltet.'); } return; }
@@ -386,6 +367,8 @@ let shown = ''; document.addEventListener('visibilitychange', () => { if (docume
 
 (async () => {
   S.pin = pin.exists(); if (S.pin) await lock(); S.push = !PREVIEW && PUSH_URL ? await push.active().catch(() => false) : false;
-  try { let demo = false; try { demo = localStorage.mjDemo === '1'; } catch { /* egal */ } if (demo) { await load(true); if (S.entries.size) { S.lastBackup = await S.data.getMeta('backup'); S.open = await S.data.getMeta('open'); draw(); shown = today(); return; } } await demoOff(); shown = today(); }
+  // Frühere Fassungen hatten eine Demo mit eigener Datenbank. Ihre Reste werden entfernt, eigene Erinnerungen liegen woanders.
+  try { delete localStorage.mjDemo; indexedDB.deleteDatabase('meinjahr-demo'); } catch { /* egal */ }
+  try { await start(); shown = today(); }
   catch (e) { fail('Der Speicher auf diesem Gerät ist nicht erreichbar', new Error('Bitte öffne die Vorschau nicht im privaten Modus. ' + (e?.message ?? ''))); }
 })();
