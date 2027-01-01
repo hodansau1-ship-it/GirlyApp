@@ -3,7 +3,7 @@
 import { $, $$, layer, ask, toast, fail, esc, ic, MON, parts, iso, daysIn, long, today, utc, z } from '../../kern/ui.js';
 import { speicher } from '../../kern/speicher.js';
 import { sticker, stickerWaehlen } from '../../kern/sticker.js';
-import { FARBEN, farbe, ARTEN, STILE, VORLAGEN, LEERE, artZeichen, neueId, zahl, zeige, anzahlSchritte, schritte, erreicht, stifte, tagfeld, seite, inhalt } from './seiten.js';
+import { FARBEN, farbe, farbname, reihe, PAPIERE, papier, ARTEN, STILE, VORLAGEN, LEERE, artZeichen, neueId, zahl, zeige, anzahlSchritte, schritte, erreicht, stifte, tagfeld, seite, inhalt } from './seiten.js';
 
 const s = speicher('journal');
 let root = null, seiten = [], buch = {}, nr = 0, blatt = null, dreht = null, kleben = false, wahl = -1, gezogen = 0, tag = '';
@@ -18,12 +18,12 @@ const sichern = p => s.put('seite/' + p.id, p).then(() => true, async e => { awa
 
 // ---------- Blätter ----------
 const html = (n, frisch) => n ? seite(seiten[n - 1], { ...sicht(seiten[n - 1]), frisch }) : inhalt(buch.titel || 'Mein Journal', seiten);
-function baue(n) { const b = document.createElement('div'); b.className = 'blatt'; b.innerHTML = `<div class="papier">${html(n)}</div>`; return b; }
+function baue(n) { const b = document.createElement('div'); b.className = 'blatt'; b.innerHTML = `<div class="papier" style="--papier:${papier(seiten[n - 1])}">${html(n)}</div>`; return b; }
 function setze(n) { dreht = null; nr = n; blatt = baue(n); $('.jstapel', root).replaceChildren(blatt); leiste(); }
 // Zeichnet das sichtbare Blatt neu, ohne Bildlauf und Tastaturfokus zu verlieren
 function malen(frisch) {
   const k = document.activeElement?.closest?.('.blatt [data-k],.blatt button'), merk = k && Object.entries(k.dataset).map(([a, v]) => `[data-${a}="${CSS.escape(v)}"]`).join('');
-  $('.papier', blatt).innerHTML = html(nr, frisch); if (merk) $(merk, blatt)?.focus({ preventScroll: true }); if (kleben) waehle(wahl);
+  const bl = $('.papier', blatt); bl.style.setProperty('--papier', papier(jetzt())); bl.innerHTML = html(nr, frisch); if (merk) $(merk, blatt)?.focus({ preventScroll: true }); if (kleben) waehle(wahl);
 }
 const GRAD = -100, ruhig = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 function beginneDrehen(n) {
@@ -137,15 +137,20 @@ const LISTE = { jahr: ['Farben und ihre Bedeutung', 'Bedeutung', 'Farbe hinzufü
 function formular(p, neu) {
   const d = structuredClone(p), vorher = JSON.stringify(d), L = LISTE[d.typ]; let palette = null;
   const l = layer('', 'layer', neu ? 'Neue Seite' : 'Seite ändern'), feld = (k, t, x = '') => `<label class="row"><span>${t}</span><input type="text" data-f="${k}" autocomplete="off" value="${esc(typeof d[k] === 'number' ? zeige(d[k]) : d[k])}" ${x}></label>`;
-  const farben = (k, an, bunt) => `<div class="palette">${bunt ? `<button type="button" data-farbe="bunt" aria-label="Bunt" aria-pressed="${an === 'bunt'}" class="bunt"></button>` : ''}${Object.keys(FARBEN).map(f => `<button type="button" data-farbe="${f}" data-bei="${k}" aria-label="${FARBEN[f][0]}" aria-pressed="${an === f}" style="--f:${farbe(f)}"></button>`).join('')}</div>`;
+  // k: Nummer der Zeile, 'alle' für alle Zeilen oder 'reihe' für mehrere Farben im Wechsel. Eigene Töne stehen zusätzlich in der Auswahl.
+  const farben = (k, an) => { const eigene = [...new Set([...an, ...(d.punkte ?? []).map(x => x.farbe), ...(d.farben ?? [])])].filter(f => f?.[0] === '#'); return `<div class="palette" role="group" aria-label="Farbe wählen">${[...Object.keys(FARBEN), ...eigene].map(f => `<button type="button" data-farbe="${esc(f)}" data-bei="${k}" aria-label="${farbname(f)}" aria-pressed="${an.includes(f)}" style="--f:${farbe(f)}"></button>`).join('')}<label class="eigen"><input type="color" data-eigen="${k}" value="${farbe(an.at(-1) ?? 'rosa')}" aria-label="Eigene Farbe mischen">${ic('plus')}</label></div>`; };
+  const setzeFarbe = (k, f) => { if (k === 'alle') d.punkte.forEach(x => { x.farbe = f; }); else if (k === 'reihe') { const l = reihe(d); d.farben = !l.includes(f) ? [...l, f] : l.length > 1 ? l.filter(x => x !== f) : l; } else d.punkte[k].farbe = f; };
   const bild = () => {
     const y = $('.sheet', l)?.scrollTop ?? 0, i = seiten.indexOf(p);
     l.innerHTML = `<form class="sheet jform" novalidate><div class="bar"><h2>${neu ? 'Neue Seite' : 'Seite ändern'}</h2><button type="button" class="round" data-a="zu" aria-label="Schließen">${ic('x')}</button></div>
     <input class="field" data-f="titel" maxlength="40" aria-label="Titel" placeholder="Titel der Seite" autocomplete="off" value="${esc(d.titel)}">
     <div class="seg" style="margin-top:12px" role="group" aria-label="Schrift der Überschrift">${Object.keys(STILE).map(k => `<button type="button" data-stil="${k}" aria-pressed="${d.stil === k}">${STILE[k]}</button>`).join('')}</div>
-    ${d.typ === 'meilen' ? `<h2 class="sec">Ziel</h2><div class="card list">${feld('start', 'Start', 'inputmode="decimal" placeholder="zum Beispiel 0"')}${feld('ziel', 'Ziel', 'inputmode="decimal" placeholder="zum Beispiel 100"')}${feld('schritt', 'Schritt je Kästchen', 'inputmode="decimal" placeholder="zum Beispiel 5"')}${feld('einheit', 'Einheit', 'maxlength="12" placeholder="€, km, kg …"')}</div><p class="soft small" style="margin:10px 6px 0">Ist das Ziel kleiner als der Start, wird nach unten gezählt.</p><h2 class="sec">Farbe</h2>${farben('farbe', d.farbe, true)}` : ''}
+    ${d.typ === 'meilen' ? `<h2 class="sec">Ziel</h2><div class="card list">${feld('start', 'Start', 'inputmode="decimal" placeholder="zum Beispiel 0"')}${feld('ziel', 'Ziel', 'inputmode="decimal" placeholder="zum Beispiel 100"')}${feld('schritt', 'Schritt je Kästchen', 'inputmode="decimal" placeholder="zum Beispiel 5"')}${feld('einheit', 'Einheit', 'maxlength="12" placeholder="€, km, kg …"')}</div><p class="soft small" style="margin:10px 6px 0">Ist das Ziel kleiner als der Start, wird nach unten gezählt.</p>` : ''}
+    ${['meilen', 'leer'].includes(d.typ) ? `<h2 class="sec">Farben dieser Seite</h2>${farben('reihe', reihe(d))}<p class="soft small" style="margin:0 6px">Die ausgewählten Farben wechseln sich ab. Tippe eine an, um sie dazuzunehmen oder wegzulassen.</p>` : ''}
     ${d.typ === 'leer' ? `<textarea data-f="text" rows="6" maxlength="5000" aria-label="Text" placeholder="Was möchtest du festhalten?">${esc(d.text)}</textarea>` : ''}
-    ${L ? `<h2 class="sec">${L[0]}</h2><div class="card list">${d.punkte.map((x, n) => `<div class="row zeile">${d.typ === 'leer' ? '' : `<button type="button" class="tupfer" data-tupfer="${n}" aria-label="Farbe ändern: ${(FARBEN[x.farbe] ?? FARBEN.grau)[0]}" aria-expanded="${palette === n}" style="--f:${farbe(x.farbe)}"></button>`}<input type="text" data-p="${n}" maxlength="${d.typ === 'leer' ? 120 : 40}" autocomplete="off" aria-label="${L[1]} ${n + 1}" placeholder="${L[1]}" value="${esc(x.name)}"><button type="button" class="weg" data-weg="${n}" aria-label="${L[1]} ${n + 1} entfernen">${ic('x')}</button></div>${palette === n ? farben(n, x.farbe) : ''}`).join('')}${d.punkte.length < L[3] ? `<button type="button" class="row" data-a="dazu">${ic('plus')}<span>${L[2]}</span></button>` : ''}</div>` : ''}
+    ${L ? `<h2 class="sec">${L[0]}</h2><div class="card list">${d.punkte.map((x, n) => `<div class="row zeile">${d.typ === 'leer' ? '' : `<button type="button" class="tupfer" data-tupfer="${n}" aria-label="Farbe ändern: ${farbname(x.farbe)}" aria-expanded="${palette === n}" style="--f:${farbe(x.farbe)}"></button>`}<input type="text" data-p="${n}" maxlength="${d.typ === 'leer' ? 120 : 40}" autocomplete="off" aria-label="${L[1]} ${n + 1}" placeholder="${L[1]}" value="${esc(x.name)}"><button type="button" class="weg" data-weg="${n}" aria-label="${L[1]} ${n + 1} entfernen">${ic('x')}</button></div>${palette === n ? farben(n, [x.farbe]) : ''}`).join('')}${d.punkte.length < L[3] ? `<button type="button" class="row" data-a="dazu">${ic('plus')}<span>${L[2]}</span></button>` : ''}</div>` : ''}
+    ${d.typ === 'gewohnheit' && d.punkte.length > 1 ? `<div class="card list"><button type="button" class="row" data-a="alle" aria-expanded="${palette === 'alle'}">${ic('pen')}<span>Eine Farbe für alle</span></button>${palette === 'alle' ? farben('alle', [...new Set(d.punkte.map(x => x.farbe))].length === 1 ? [d.punkte[0].farbe] : []) : ''}</div>` : ''}
+    <h2 class="sec">Papier</h2><div class="palette" role="group" aria-label="Papierfarbe">${Object.keys(PAPIERE).map(k => `<button type="button" data-papier="${k}" aria-label="${PAPIERE[k][0]}" aria-pressed="${papier(d) === PAPIERE[k][1]}" style="--f:${PAPIERE[k][1]}"></button>`).join('')}</div>
     <div class="stack"><button class="btn main">${neu ? 'Seite anlegen' : 'Speichern'}</button></div>
     ${neu ? '' : `<h2 class="sec">Seite im Buch</h2><div class="card list">${i > 0 ? `<button type="button" class="row" data-a="hoch">${ic('left')}<span>Eine Seite nach vorn</span></button>` : ''}${i < seiten.length - 1 ? `<button type="button" class="row" data-a="runter">${ic('right')}<span>Eine Seite nach hinten</span></button>` : ''}<button type="button" class="row" data-a="kopie">${ic('plus')}<span>Als leere Kopie anlegen<small>Gleicher Aufbau, noch nichts ausgemalt</small></span></button><button type="button" class="row" data-a="loeschen">${ic('bin')}<span>Seite löschen</span></button></div>`}</form>`;
     $('.sheet', l).scrollTop = y;
@@ -154,7 +159,7 @@ function formular(p, neu) {
   const weiter = async () => !geaendert() || await ask({ title: 'Änderungen verwerfen?', text: 'Was du hier geändert hast, ist noch nicht gespeichert.', ok: 'Verwerfen', no: 'Weiter bearbeiten', danger: true });
   const acts = {
     zu: async () => { if (await weiter()) l.remove(); }, dazu: () => { d.punkte.push({ id: neueId(), name: '', farbe: d.typ === 'jahr' ? Object.keys(FARBEN).find(f => !d.punkte.some(x => x.farbe === f)) ?? 'grau' : d.punkte.at(-1)?.farbe ?? 'beere' }); palette = null; bild(); $(`[data-p="${d.punkte.length - 1}"]`, l).focus(); },
-    hoch: () => schieben(-1), runter: () => schieben(1),
+    alle: () => { palette = palette === 'alle' ? null : 'alle'; bild(); }, hoch: () => schieben(-1), runter: () => schieben(1),
     kopie: async () => { if (!await weiter()) return; const k = structuredClone(p); Object.assign(k, { id: neueId(), pos: (seiten.at(-1)?.pos ?? 0) + 1 }); delete k.tage; delete k.stand; k.punkte?.forEach(x => delete x.fertig); if (!await sichern(k)) return; l.remove(); seiten.push(k); gehe(seiten.length); toast('Die Kopie liegt jetzt hinten im Buch.'); },
     loeschen: async () => { if (!await ask({ title: 'Seite löschen?', text: `„${p.titel}“ wird mit allem, was du eingetragen hast, entfernt.`, ok: 'Löschen', danger: true })) return; try { await s.del('seite/' + p.id); } catch (e) { return fail('Löschen hat nicht geklappt', e); } l.remove(); seiten = seiten.filter(x => x !== p); if (root) setze(Math.min(nr, seiten.length)); },
   };
@@ -162,10 +167,13 @@ function formular(p, neu) {
     if (!await weiter()) return; const rest = seiten.filter(x => x !== p), i = seiten.indexOf(p) + r, a = rest[i - 1]?.pos, b = rest[i]?.pos; p.pos = a == null ? b - 1 : b == null ? a + 1 : (a + b) / 2; if (!await sichern(p)) return l.remove();
     l.remove(); rest.splice(i, 0, p); seiten = rest; setze(i + 1); toast(`Jetzt auf Seite ${i + 1}.`);
   }
-  l.oninput = e => { const { f, p: n } = e.target.dataset; if (f) d[f] = e.target.value; if (n) d.punkte[n].name = e.target.value; };
+  // iOS meldet beim Mischen laufend Zwischentöne. Der letzte zählt, neu gezeichnet wird erst beim Schließen der Farbwahl.
+  let gemischt = null; const mischen = e => { const k = e.target.dataset.eigen, f = e.target.value; if (k === 'reihe') { const l = reihe(d).filter(x => x !== gemischt); d.farben = l.includes(f) ? l : [...l, f]; gemischt = l.includes(f) ? null : f; } else setzeFarbe(k, f); };
+  l.onchange = e => { if (!e.target.dataset.eigen) return; mischen(e); gemischt = null; palette = null; bild(); };
+  l.oninput = e => { if (e.target.dataset.eigen) return mischen(e); const { f, p: n } = e.target.dataset; if (f) d[f] = e.target.value; if (n) d.punkte[n].name = e.target.value; };
   l.onclick = async e => {
     const b = e.target.closest('button[type=button]'); if (!b) { if (e.target === l) acts.zu(); return; } const x = b.dataset;
-    if (x.stil) { d.stil = x.stil; bild(); } else if (x.tupfer) { palette = palette === +x.tupfer ? null : +x.tupfer; bild(); } else if (x.farbe) { if (x.farbe === 'bunt' || x.bei === 'farbe') d.farbe = x.farbe; else d.punkte[x.bei].farbe = x.farbe; palette = null; bild(); }
+    if (x.stil) { d.stil = x.stil; bild(); } else if (x.tupfer) { palette = palette === +x.tupfer ? null : +x.tupfer; bild(); } else if (x.farbe) { setzeFarbe(x.bei, x.farbe); if (x.bei !== 'reihe') palette = null; bild(); } else if (x.papier) { d.papier = x.papier; bild(); }
     else if (x.weg) {
       const q = d.punkte[x.weg], benutzt = Object.values(p.tage ?? {}).some(t => t === q.id || (Array.isArray(t) && t.includes(q.id)));
       if (benutzt && !await ask({ title: `„${q.name}“ entfernen?`, text: 'Alle Tage, die du damit ausgemalt hast, werden beim Speichern wieder leer.', ok: 'Entfernen', danger: true })) return; d.punkte = d.punkte.filter(y => y !== q); palette = null; bild();
