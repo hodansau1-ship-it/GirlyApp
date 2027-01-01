@@ -29,7 +29,7 @@ export const store = {
   },
   async kind() { await open(); return mem ? 'memory' : 'device'; },
   async put(k, v) { await open(); if (v instanceof Blob && !this.blobs) v = { bytes: await v.arrayBuffer() }; return mem ? void mem.set(k, v) : tx('readwrite', s => s.put(v, k)); },
-  async get(k) { await open(); const v = mem ? mem.get(k) : await tx('readonly', s => s.get(k)); return v?.bytes ? new Blob([v.bytes]) : v; },
+  async get(k) { await open(); const v = mem ? mem.get(k) : await tx('readonly', s => s.get(k)); return v?.bytes instanceof ArrayBuffer ? new Blob([v.bytes]) : v; },
   async keys(prefix = '') {
     await open();
     return (mem ? [...mem.keys()] : await tx('readonly', s => s.getAllKeys())).filter(k => String(k).startsWith(prefix));
