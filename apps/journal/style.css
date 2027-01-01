@@ -39,6 +39,12 @@
 [data-app=journal] .gzeilen{display:grid;gap:18px;margin-top:6px}[data-app=journal] .gname{display:flex;align-items:baseline;justify-content:space-between;gap:10px;border:1.3px solid #2e2826;border-bottom:0;padding:5px 10px;font-size:20px;overflow-wrap:anywhere}[data-app=journal] .gname small{color:#6f635e;font-size:15px;flex:none}
 [data-app=journal] .gtage{grid-template-columns:repeat(11,1fr);gap:0}[data-app=journal] .gtage button{height:34px}
 
+[data-app=journal] .gname{width:100%;text-align:left}[data-app=journal] .gname .i{display:inline-block;width:15px;height:15px;margin-left:8px;vertical-align:-1px;opacity:.5}
+[data-app=journal] .heutebox{display:flex;flex-wrap:wrap;gap:0 6px;border:1.5px solid #2e2826;border-radius:16px 11px 17px 12px;padding:8px 10px 4px;margin-bottom:6px;background:#fff9}[data-app=journal] .heutebox b{flex:1 0 100%;font-weight:400;font-size:20px}[data-app=journal] .heutebox button{outline:0;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 8px 0 2px;text-align:left}[data-app=journal] .heutebox i{width:24px;height:24px;border:1.8px solid #2e2826;border-radius:5px 3px 6px 4px;flex:none}
+[data-app=journal] .tipp.mitte{text-align:center;margin:0 0 16px}
+/* „Speichern“ bleibt beim Scrollen unten sichtbar */
+[data-app=journal] .jform .unten{position:sticky;bottom:calc(-22px - env(safe-area-inset-bottom));z-index:2;background:var(--bg);margin:16px -20px 0;padding:10px 20px calc(10px + env(safe-area-inset-bottom))}
+
 /* Meilensteine */
 [data-app=journal] .startziel{display:flex;flex-wrap:wrap;gap:4px 26px;font-size:20px;margin:2px 0 16px}[data-app=journal] .startziel b{font-weight:400;border-bottom:1.5px solid #2e2826;padding:0 8px}
 [data-app=journal] .mfelder{display:grid;grid-template-columns:repeat(4,1fr);gap:18px 0}[data-app=journal] .mfelder.lang{grid-template-columns:repeat(3,1fr)}

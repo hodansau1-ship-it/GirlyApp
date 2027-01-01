@@ -6,7 +6,7 @@ import { sticker, stickerWaehlen } from '../../kern/sticker.js';
 import { FARBEN, farbe, farbname, reihe, PAPIERE, papier, ARTEN, STILE, VORLAGEN, LEERE, artZeichen, neueId, zahl, zeige, anzahlSchritte, schritte, erreicht, stifte, tagfeld, seite, inhalt } from './seiten.js';
 
 const s = speicher('journal');
-let root = null, seiten = [], buch = {}, nr = 0, blatt = null, dreht = null, kleben = false, wahl = -1, gezogen = 0, tag = '';
+let root = null, seiten = [], buch = {}, nr = 0, blatt = null, dreht = null, kleben = false, wahl = -1, gezogen = -1e9, tag = '';
 const ansicht = new Map();   // je Seite: gewählter Stift, gezeigtes Jahr, gezeigter Monat
 const jetzt = () => seiten[nr - 1];
 function sicht(p) { if (!ansicht.has(p.id)) ansicht.set(p.id, { jahr: +today().slice(0, 4), monat: today().slice(0, 7), stift: p.punkte?.[0]?.id ?? 'weg' }); const a = ansicht.get(p.id); if (a.stift !== 'weg' && !p.punkte?.some(x => x.id === a.stift)) a.stift = p.punkte?.[0]?.id ?? 'weg'; return a; }
@@ -19,17 +19,28 @@ const sichern = p => s.put('seite/' + p.id, p).then(() => true, async e => { awa
 // ---------- Blätter ----------
 const html = (n, frisch) => n ? seite(seiten[n - 1], { ...sicht(seiten[n - 1]), frisch }) : inhalt(buch.titel || 'Mein Journal', seiten);
 function baue(n) { const b = document.createElement('div'); b.className = 'blatt'; b.innerHTML = `<div class="papier" style="--papier:${papier(seiten[n - 1])}">${html(n)}</div>`; return b; }
-function setze(n) { dreht = null; nr = n; blatt = baue(n); $('.jstapel', root).replaceChildren(blatt); leiste(); }
-// Zeichnet das sichtbare Blatt neu, ohne Bildlauf und Tastaturfokus zu verlieren
-function malen(frisch) {
-  const k = document.activeElement?.closest?.('.blatt [data-k],.blatt button'), merk = k && Object.entries(k.dataset).map(([a, v]) => `[data-${a}="${CSS.escape(v)}"]`).join('');
-  const bl = $('.papier', blatt); bl.style.setProperty('--papier', papier(jetzt())); bl.innerHTML = html(nr, frisch); if (merk) $(merk, blatt)?.focus({ preventScroll: true }); if (kleben) waehle(wahl);
+function setze(n) { dreht = null; nr = n; blatt = baue(n); $('.jstapel', root).replaceChildren(blatt); leiste(); merken(); }
+// Gleicht vorhandene Elemente an das neue HTML an, statt sie zu ersetzen. So bleiben Bildlauf, Tastaturfokus und Eingabemarke, wo sie sind (Safari springt sonst).
+function angleichen(el, neu) {
+  const ziel = typeof neu === 'string' ? Object.assign(document.createElement('template'), { innerHTML: neu }).content : neu, da = [...el.childNodes], soll = [...ziel.childNodes];
+  soll.forEach((n, i) => {
+    const a = da[i]; if (!a) return el.append(n); if (a.nodeName !== n.nodeName) return a.replaceWith(n);
+    if (a.nodeType !== 1) { if (a.data !== n.data) a.data = n.data; return; }
+    for (const { name } of [...a.attributes]) if (!n.hasAttribute(name)) a.removeAttribute(name);
+    for (const { name, value } of n.attributes) if (a.getAttribute(name) !== value) a.setAttribute(name, value);
+    if (a.nodeName === 'svg') { if (a.innerHTML !== n.innerHTML) a.replaceWith(n); } else angleichen(a, n);
+    if (/^(INPUT|TEXTAREA)$/.test(a.nodeName) && a.value !== n.value) a.value = n.value;
+  });
+  da.slice(soll.length).forEach(a => a.remove());
 }
+function malen(frisch) { const bl = $('.papier', blatt); bl.style.setProperty('--papier', papier(jetzt())); angleichen(bl, html(nr, frisch)); if (kleben) waehle(wahl); }
+// Merkt sich das offene Blatt, damit das Journal dort wieder aufgeht
+const merken = () => { try { localStorage.journalSeite = jetzt()?.id ?? ''; } catch { /* dann beginnt es beim Inhalt */ } };
 const GRAD = -100, ruhig = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 function beginneDrehen(n) {
   const vor = n > nr, neu = baue(n), alt = blatt, oben = vor ? alt : neu, stapel = $('.jstapel', root); stapel.replaceChildren(vor ? neu : alt, oben);
   const d = { n, anteil: 0, set(f) { d.anteil = f; const w = GRAD * (vor ? f : 1 - f); oben.style.transform = `rotateY(${w}deg)`; oben.style.filter = `brightness(${1 + w / 900})`; },
-    ende(ja) { if (dreht !== d) return; dreht = null; oben.style.transform = oben.style.filter = ''; blatt = ja ? neu : alt; if (ja) nr = n; stapel.replaceChildren(blatt); leiste(); },
+    ende(ja) { if (dreht !== d) return; dreht = null; oben.style.transform = oben.style.filter = ''; blatt = ja ? neu : alt; if (ja) nr = n; (ja ? alt : neu).remove(); leiste(); merken(); },
     lauf(ja) {
       const von = d.anteil, zu = ja ? 1 : 0, t0 = performance.now(), dauer = ruhig() ? 0 : 150 + 330 * Math.abs(zu - von);
       const bild = t => { if (dreht !== d) return; const q = Math.min(1, Math.max(0, (t - t0) / (dauer || 1))); if (q >= 1 || !dauer) return d.ende(ja); d.set(von + (zu - von) * (q < .5 ? 2 * q * q : 1 - 2 * (1 - q) ** 2)); requestAnimationFrame(bild); };
@@ -96,11 +107,13 @@ function faerbe(p, d, a) {
 const plusMonat = (m, n) => { const [j, k] = parts(m), i = j * 12 + k - 1 + n; return `${Math.floor(i / 12)}-${z(i % 12 + 1)}`; };
 function tippen(e) {
   if (performance.now() - gezogen < 350) { e.preventDefault(); e.stopPropagation(); return; }
+  if (!kleben && !dreht && e.target.closest('.blatt h1')) return jetzt() ? formular(jetzt()) : buchTitel();
   const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset, p = jetzt(), a = p && sicht(p);
   if (d.l) return ({ vor: () => gehe(nr - 1), nach: () => gehe(nr + 1), inhalt: () => gehe(0), neu: neueSeite, aendern: () => { sofort(); jetzt() ? formular(jetzt()) : buchTitel(); }, plus: neuerSticker,
     kleben: () => { sofort(); if (!jetzt()) return; jetzt().sticker ??= []; kleben = true; waehle(-1); if (jetzt().sticker.length) toast('Tippe einen Sticker an und verschiebe ihn.'); else neuerSticker(); }, fertig: () => { waehle(-1); kleben = false; leiste(); } }[d.l] ?? (() => stickerAendern(d.l)))();
   if (kleben || dreht) return;
   if (d.zu) return gehe(+d.zu); if ('neu' in d) return neueSeite(); if (!p) return;
+  if (d.name) return formular(p, false, d.name);
   if (d.stift) { a.stift = d.stift; malen(); } else if (d.jahr) { a.jahr += +d.jahr; malen(); } else if (d.mon) { a.monat = plusMonat(a.monat, +d.mon); malen(); }
   else if (d.tag) malen(faerbe(p, d.tag, a)); else if ('heute' in d) { const t = today(); a.jahr = +t.slice(0, 4); if (a.stift === 'weg' || p.tage?.[t] !== a.stift) malen(faerbe(p, t, a)); else { malen(); toast('Heute ist schon ausgemalt.'); } }
   else if (d.monat) monatGross(p, a, +d.monat);
@@ -113,7 +126,7 @@ function monatGross(p, a, m) {
   const l = layer('', 'layer', 'Monat'), bild = frisch => {
     const erster = iso(a.jahr, m, 1), leer = (utc(erster) + 3) % 7; let h = '';
     for (let t = 1; t <= daysIn(a.jahr, m); t++) h += tagfeld(p, iso(a.jahr, m, t), t, frisch);
-    l.innerHTML = `<div class="sheet papier"><div class="bar"><div class="wechsel"><button data-v="-1" aria-label="Voriger Monat">${ic('left')}</button><b>${MON[m - 1]} ${a.jahr}</b><button data-v="1" aria-label="Nächster Monat">${ic('right')}</button></div><button class="round" data-zu aria-label="Schließen">${ic('x')}</button></div>${stifte(p, a.stift)}<div class="mgross">${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(t => `<span>${t}</span>`).join('')}${'<i></i>'.repeat(leer)}${h}</div></div>`;
+    angleichen(l, `<div class="sheet papier"><div class="bar"><div class="wechsel"><button data-v="-1" aria-label="Voriger Monat">${ic('left')}</button><b>${MON[m - 1]} ${a.jahr}</b><button data-v="1" aria-label="Nächster Monat">${ic('right')}</button></div><button class="round" data-zu aria-label="Schließen">${ic('x')}</button></div>${stifte(p, a.stift)}<div class="mgross">${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(t => `<span>${t}</span>`).join('')}${'<i></i>'.repeat(leer)}${h}</div></div>`);
   };
   l.onclick = e => {
     const b = e.target.closest('button'), d = b?.dataset; if (e.target === l || (d && 'zu' in d)) { l.remove(); if (root) malen(); return; } if (!d) return;
@@ -134,15 +147,15 @@ function buchTitel() {
   $('form', l).onsubmit = async e => { e.preventDefault(); const neu = { ...buch, titel: $('input', l).value.trim() }; try { await s.put('buch', neu); } catch (x) { return fail('Das wurde nicht gespeichert', x); } buch = neu; l.remove(); if (root) setze(nr); };
 }
 const LISTE = { jahr: ['Farben und ihre Bedeutung', 'Bedeutung', 'Farbe hinzufügen', 10], gewohnheit: ['Gewohnheiten', 'Gewohnheit', 'Gewohnheit hinzufügen', 15], leer: ['Liste zum Abhaken', 'Eintrag', 'Eintrag hinzufügen', 60] };
-function formular(p, neu) {
-  const d = structuredClone(p), vorher = JSON.stringify(d), L = LISTE[d.typ]; let palette = null;
+function formular(p, neu, zeile) {
+  const d = structuredClone(p), vorher = JSON.stringify(d), L = LISTE[d.typ]; let palette = zeile ? d.punkte.findIndex(x => x.id === zeile) : null;
   const l = layer('', 'layer', neu ? 'Neue Seite' : 'Seite ändern'), feld = (k, t, x = '') => `<label class="row"><span>${t}</span><input type="text" data-f="${k}" autocomplete="off" value="${esc(typeof d[k] === 'number' ? zeige(d[k]) : d[k])}" ${x}></label>`;
   // k: Nummer der Zeile, 'alle' für alle Zeilen oder 'reihe' für mehrere Farben im Wechsel. Eigene Töne stehen zusätzlich in der Auswahl.
   const farben = (k, an) => { const eigene = [...new Set([...an, ...(d.punkte ?? []).map(x => x.farbe), ...(d.farben ?? [])])].filter(f => f?.[0] === '#'); return `<div class="palette" role="group" aria-label="Farbe wählen">${[...Object.keys(FARBEN), ...eigene].map(f => `<button type="button" data-farbe="${esc(f)}" data-bei="${k}" aria-label="${farbname(f)}" aria-pressed="${an.includes(f)}" style="--f:${farbe(f)}"></button>`).join('')}<label class="eigen"><input type="color" data-eigen="${k}" value="${farbe(an.at(-1) ?? 'rosa')}" aria-label="Eigene Farbe mischen">${ic('plus')}</label></div>`; };
   const setzeFarbe = (k, f) => { if (k === 'alle') d.punkte.forEach(x => { x.farbe = f; }); else if (k === 'reihe') { const l = reihe(d); d.farben = !l.includes(f) ? [...l, f] : l.length > 1 ? l.filter(x => x !== f) : l; } else d.punkte[k].farbe = f; };
   const bild = () => {
-    const y = $('.sheet', l)?.scrollTop ?? 0, i = seiten.indexOf(p);
-    l.innerHTML = `<form class="sheet jform" novalidate><div class="bar"><h2>${neu ? 'Neue Seite' : 'Seite ändern'}</h2><button type="button" class="round" data-a="zu" aria-label="Schließen">${ic('x')}</button></div>
+    const i = seiten.indexOf(p);
+    angleichen(l, `<form class="sheet jform" novalidate><div class="bar"><h2>${neu ? 'Neue Seite' : 'Seite ändern'}</h2><button type="button" class="round" data-a="zu" aria-label="Schließen">${ic('x')}</button></div>
     <input class="field" data-f="titel" maxlength="40" aria-label="Titel" placeholder="Titel der Seite" autocomplete="off" value="${esc(d.titel)}">
     <div class="seg" style="margin-top:12px" role="group" aria-label="Schrift der Überschrift">${Object.keys(STILE).map(k => `<button type="button" data-stil="${k}" aria-pressed="${d.stil === k}">${STILE[k]}</button>`).join('')}</div>
     ${d.typ === 'meilen' ? `<h2 class="sec">Ziel</h2><div class="card list">${feld('start', 'Start', 'inputmode="decimal" placeholder="zum Beispiel 0"')}${feld('ziel', 'Ziel', 'inputmode="decimal" placeholder="zum Beispiel 100"')}${feld('schritt', 'Schritt je Kästchen', 'inputmode="decimal" placeholder="zum Beispiel 5"')}${feld('einheit', 'Einheit', 'maxlength="12" placeholder="€, km, kg …"')}</div><p class="soft small" style="margin:10px 6px 0">Ist das Ziel kleiner als der Start, wird nach unten gezählt.</p>` : ''}
@@ -151,9 +164,8 @@ function formular(p, neu) {
     ${L ? `<h2 class="sec">${L[0]}</h2>${d.typ === 'leer' ? '' : '<p class="soft small" style="margin:4px 6px 0">Tippe auf einen Farbkreis, um die Farbe zu ändern.</p>'}<div class="card list">${d.punkte.map((x, n) => `<div class="row zeile">${d.typ === 'leer' ? '' : `<button type="button" class="tupfer" data-tupfer="${n}" aria-label="Farbe ändern: ${farbname(x.farbe)}" aria-expanded="${palette === n}" style="--f:${farbe(x.farbe)}">${ic('pen')}</button>`}<input type="text" data-p="${n}" maxlength="${d.typ === 'leer' ? 120 : 40}" autocomplete="off" aria-label="${L[1]} ${n + 1}" placeholder="${L[1]}" value="${esc(x.name)}"><button type="button" class="weg" data-weg="${n}" aria-label="${L[1]} ${n + 1} entfernen">${ic('x')}</button></div>${palette === n ? farben(n, [x.farbe]) : ''}`).join('')}${d.punkte.length < L[3] ? `<button type="button" class="row" data-a="dazu">${ic('plus')}<span>${L[2]}</span></button>` : ''}</div>` : ''}
     ${d.typ === 'gewohnheit' && d.punkte.length > 1 ? `<div class="card list"><button type="button" class="row" data-a="alle" aria-expanded="${palette === 'alle'}">${ic('pen')}<span>Eine Farbe für alle</span></button>${palette === 'alle' ? farben('alle', [...new Set(d.punkte.map(x => x.farbe))].length === 1 ? [d.punkte[0].farbe] : []) : ''}</div>` : ''}
     <h2 class="sec">Papier</h2><div class="palette" role="group" aria-label="Papierfarbe">${Object.keys(PAPIERE).map(k => `<button type="button" data-papier="${k}" aria-label="${PAPIERE[k][0]}" aria-pressed="${papier(d) === PAPIERE[k][1]}" style="--f:${PAPIERE[k][1]}"></button>`).join('')}</div>
-    <div class="stack"><button class="btn main">${neu ? 'Seite anlegen' : 'Speichern'}</button></div>
-    ${neu ? '' : `<h2 class="sec">Seite im Buch</h2><div class="card list">${i > 0 ? `<button type="button" class="row" data-a="hoch">${ic('left')}<span>Eine Seite nach vorn</span></button>` : ''}${i < seiten.length - 1 ? `<button type="button" class="row" data-a="runter">${ic('right')}<span>Eine Seite nach hinten</span></button>` : ''}<button type="button" class="row" data-a="kopie">${ic('plus')}<span>Als leere Kopie anlegen<small>Gleicher Aufbau, noch nichts ausgemalt</small></span></button><button type="button" class="row" data-a="loeschen">${ic('bin')}<span>Seite löschen</span></button></div>`}</form>`;
-    $('.sheet', l).scrollTop = y;
+    <div class="stack unten"><button class="btn main">${neu ? 'Seite anlegen' : 'Speichern'}</button></div>
+    ${neu ? '' : `<h2 class="sec">Seite im Buch</h2><div class="card list">${i > 0 ? `<button type="button" class="row" data-a="hoch">${ic('left')}<span>Eine Seite nach vorn</span></button>` : ''}${i < seiten.length - 1 ? `<button type="button" class="row" data-a="runter">${ic('right')}<span>Eine Seite nach hinten</span></button>` : ''}<button type="button" class="row" data-a="kopie">${ic('plus')}<span>Als leere Kopie anlegen<small>Gleicher Aufbau, noch nichts ausgemalt</small></span></button><button type="button" class="row" data-a="loeschen">${ic('bin')}<span>Seite löschen</span></button></div>`}</form>`);
   };
   const geaendert = () => JSON.stringify(d) !== vorher;
   const weiter = async () => !geaendert() || await ask({ title: 'Änderungen verwerfen?', text: 'Was du hier geändert hast, ist noch nicht gespeichert.', ok: 'Verwerfen', no: 'Weiter bearbeiten', danger: true });
@@ -194,7 +206,7 @@ function formular(p, neu) {
     try { await s.put('seite/' + n.id, n); } catch (x) { $('.btn.main', l).disabled = false; return fail('Das wurde nicht gespeichert', x); }
     l.remove(); if (neu) { seiten.push(n); if (root) gehe(seiten.length); } else { seiten[seiten.indexOf(p)] = n; if (root) malen(); }
   };
-  bild(); if (neu && !d.titel) $('[data-f=titel]', l).focus({ preventScroll: true });
+  bild(); if (zeile) $(`[data-p="${palette}"]`, l)?.closest('.row').scrollIntoView({ block: 'center' }); if (neu && !d.titel) $('[data-f=titel]', l).focus({ preventScroll: true });
 }
 
 // ---------- Anmeldung bei der Hülle ----------
@@ -202,9 +214,10 @@ const wach = () => { if (document.hidden || !root || tag === today()) return; ta
 const RINGE = [9, 15.500, 22, 78, 84.500, 91].map(y => `<svg style="top:${y}%" viewBox="0 0 44 26" aria-hidden="true"><circle cx="34" cy="17" r="5" fill="#5b4a46"/><path d="M34 17C31 3 9 2 6 15" fill="none" stroke="#8d8683" stroke-width="5.500" stroke-linecap="round"/><path d="M33 15.500C30 4 11 3 7 13.500" fill="none" stroke="#f4f1ef" stroke-width="2" stroke-linecap="round"/></svg>`).join('');
 export default {
   async auf(r) {
-    root = r; nr = 0; kleben = false; wahl = -1; dreht = null; tag = today(); ansicht.clear(); await laden(); if (root !== r) return;
+    root = r; kleben = false; wahl = -1; dreht = null; tag = today(); ansicht.clear(); await laden(); if (root !== r) return;
     r.innerHTML = `<div class="jbuch"><div class="jseite"><div class="jstapel"></div><div class="jringe">${RINGE}</div></div></div><div class="jleiste" role="toolbar" aria-label="Journal"></div>`;
-    r.addEventListener('click', tippen); finger($('.jstapel', r)); document.addEventListener('visibilitychange', wach); setze(0);
+    r.addEventListener('click', tippen); finger($('.jstapel', r)); document.addEventListener('visibilitychange', wach);
+    let id; try { id = localStorage.journalSeite; } catch { /* beginnt beim Inhalt */ } setze(seiten.findIndex(p => p.id === id) + 1);
   },
   zu() { document.removeEventListener('visibilitychange', wach); dreht = null; root = null; },
   async neu(daten) { const r = root; if (daten) { kleben = false; wahl = -1; await laden(); } if (root && root === r) setze(nr); },
