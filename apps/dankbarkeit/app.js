@@ -1,7 +1,6 @@
 // Dankbarkeitstagebuch: jeden Tag ein Satz, monatsweise auf einer Seite. Jeder Tag liegt unter „tag/<JJJJ-MM-TT>“ als { t }.
 import { $, layer, toast, fail, esc, ic, MON, parts, iso, daysIn, wday, today, z } from '../../kern/ui.js';
 import { speicher } from '../../kern/speicher.js';
-import { sticker } from '../../kern/sticker.js';
 const s = speicher('dankbarkeit'), MAX = 120;
 const FRAGEN = ['Was hat dich heute zum Lächeln gebracht?', 'Wer hat dir heute gutgetan?', 'Welcher kleine Moment war schön?', 'Worauf bist du heute stolz?', 'Was hat heute gut geschmeckt?', 'Was hat dir heute Ruhe geschenkt?', 'Worüber hast du dich gefreut?'];
 let root, tage = new Map(), jahr, monat, heute, wisch = null;   // tage: Datum → Satz
@@ -16,10 +15,8 @@ function zeile(d) {
   return `<li class="${text ? 'voll' : ''} ${ist ? 'heute' : ''}"><span aria-hidden="true">${z(d)}</span><button data-tag="${t}" ${bald ? 'disabled' : ''} aria-label="${d}. ${MON[monat - 1]}${ist ? ', heute' : ''}: ${text ? esc(text) : 'noch leer'}">${text ? esc(text) : ist ? 'Heute bin ich dankbar für …' : ''}</button></li>`;
 }
 function seite() {
-  let i = 0; const name = MON[monat - 1];
-  root.innerHTML = `<main><div class="papier dseite"><header><h1 class="lettering">Dankbarkeitstagebuch</h1>
-    <div class="dmonat"><button data-m="-1" aria-label="Voriger Monat">${ic('left')}</button><h2 class="bauchig" style="--n:${name.length}" aria-label="${name} ${jahr}">${[...name].map(c => `<span aria-hidden="true" class="f${i++ % 6}">${c}</span>`).join('')}</h2><button data-m="1" aria-label="Nächster Monat" ${aktuell() ? 'disabled' : ''}>${ic('right')}</button></div>
-    <p>${jahr}</p><i class="st links">${sticker('blume')}</i><i class="st rechts">${sticker('herz')}</i></header>
+  const name = MON[monat - 1];
+  root.innerHTML = `<main><div class="dseite"><header><div class="dmonat"><button data-m="-1" aria-label="Voriger Monat">${ic('left')}</button><h1 aria-label="${name} ${jahr}">${name}</h1><button data-m="1" aria-label="Nächster Monat" ${aktuell() ? 'disabled' : ''}>${ic('right')}</button></div><p>${jahr}</p></header>
     <ol>${Array.from({ length: daysIn(jahr, monat) }, (_, n) => zeile(n + 1)).join('')}</ol></div></main><div class="dleiste"></div>`;
   leiste();
 }
@@ -35,7 +32,7 @@ function tagZeigen(t) {
 
 // ---------- Satz schreiben ----------
 function schreiben(t) {
-  const [, m, d] = parts(t), l = layer(`<div class="sheet"><div class="bar"><h2>${t === heute ? 'Heute' : wday(t)}, ${d}. ${MON[m - 1]}</h2><button class="btn main dfertig" data-zu>Fertig</button></div><label class="dfrage" for="dsatz">Ich bin dankbar für …</label><textarea id="dsatz" class="papier" rows="3" maxlength="${MAX}" enterkeyhint="done" placeholder="${FRAGEN[(d + m) % FRAGEN.length]}"></textarea><p class="soft small drest" aria-live="polite"></p></div>`, 'layer', 'Satz schreiben'), ein = $('textarea', l);
+  const [, m, d] = parts(t), l = layer(`<div class="sheet"><div class="bar"><h2>${t === heute ? 'Heute' : wday(t)}, ${d}. ${MON[m - 1]}</h2><button class="btn main dfertig" data-zu>Fertig</button></div><label class="dfrage" for="dsatz">Ich bin dankbar für …</label><textarea id="dsatz" rows="3" maxlength="${MAX}" enterkeyhint="done" placeholder="${FRAGEN[(d + m) % FRAGEN.length]}"></textarea><p class="soft small drest" aria-live="polite"></p></div>`, 'layer', 'Satz schreiben'), ein = $('textarea', l);
   ein.value = tage.get(t) ?? '';
   const rest = () => { const n = MAX - ein.value.length; $('.drest', l).textContent = n <= 30 ? `Noch ${n} Zeichen` : ''; };
   const sichern = async () => {
@@ -57,7 +54,7 @@ function neuerTag() { if (root && !document.hidden && heute !== today() && !$('#
 
 export default {
   async auf(r) {
-    root = r; await Promise.all([laden(), ...['16px Hand', '16px Lettering', '700 16px Bauchig'].map(f => document.fonts.load(f).catch(() => {}))]); if (root !== r || !r.isConnected) return;
+    root = r; await Promise.all([laden(), ...['16px Hand', '16px Lettering'].map(f => document.fonts.load(f).catch(() => {}))]); if (root !== r || !r.isConnected) return;
     heuteZeigen(); document.addEventListener('visibilitychange', neuerTag);
     r.onclick = e => { const d = e.target.closest('button')?.dataset; if (!d) return; if (d.tag) schreiben(d.tag); else if (d.m) blaettern(+d.m); else if ('heute' in d) heuteZeigen(); };
     // Zur Seite wischen wechselt den Monat. Der linke Rand gehört dem Zurückwischen des iPhones.

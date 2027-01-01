@@ -1,5 +1,5 @@
 // Offline-Nutzung und Mitteilungen. Bei jeder neuen Fassung STAND erhöhen. Erinnerungen liegen woanders und bleiben unberührt.
-const STAND = 'girlyapp-2.1.0';
+const STAND = 'girlyapp-2.1.1';
 // Jede Datei, die die App braucht. Fehlt hier eine, läuft sie ohne Internet nicht (test/huelle.cjs prüft das).
 const in_ = (ordner, namen) => namen.split(' ').map(n => `${ordner}/${n}`);
 const FILES = ['./', 'index.html', 'style.css', 'config.js', 'manifest.webmanifest', ...in_('icons', 'icon-180.png icon-192.png icon-512.png'),
