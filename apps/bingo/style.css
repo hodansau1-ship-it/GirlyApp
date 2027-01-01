@@ -1,0 +1,46 @@
+/* Bingo: Karten wie im Notizbuch. Das Papier bleibt auch in der dunklen Darstellung hell. */
+[data-app=bingo] .kopfwort{font-size:30px;line-height:1.5;padding:0 2px}
+[data-app=bingo] .blatt{position:relative;border-radius:8px 8px 14px 14px;padding:34px 12px 14px;box-shadow:0 10px 30px #6e46372b,0 1px 3px #6e463726}
+[data-app=bingo] .ringe{position:absolute;left:14px;right:14px;top:-9px;height:28px;background:radial-gradient(circle at 50% 21px,#3a302d 0 3.5px,transparent 4px) center/26px 28px repeat-x,linear-gradient(90deg,transparent 11.5px,#b9a49b 11.5px 12.5px,#efe5df 12.5px 13.5px,#a8938a 13.5px 14.5px,transparent 14.5px) center top/26px 21px repeat-x}
+[data-app=bingo] .wort{text-align:center;overflow-wrap:anywhere;line-height:1.25}
+[data-app=bingo] .titel .wort{font-size:min(44px,calc(150cqw/var(--n)))}[data-app=bingo] .fuss .wort{font-size:min(34px,calc(130cqw/var(--n)))}
+[data-app=bingo] .lettering.wort{line-height:1.6}[data-app=bingo] .titel .lettering.wort{font-size:min(42px,calc(160cqw/var(--n)))}
+[data-app=bingo] .weit{display:flex;justify-content:space-around;padding:0 4%}[data-app=bingo] .weit i{font-style:normal}[data-app=bingo] .weit i:nth-child(odd){transform:rotate(-2deg)}[data-app=bingo] .weit i:nth-child(even){transform:rotate(1.5deg) translateY(1px)}
+[data-app=bingo] .zeile{display:flex;align-items:center;gap:1cqw}[data-app=bingo] .zeile .wort{flex:1}[data-app=bingo] .sticker{width:15cqw;height:15cqw;flex:none}[data-app=bingo] .fuss .sticker{width:13cqw;height:13cqw}
+[data-app=bingo] .nurton{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+[data-app=bingo] .blatt{container-type:inline-size}
+[data-app=bingo] .raster{display:grid;grid-template-columns:repeat(var(--sp),minmax(0,1fr));border:solid #3a302d;border-width:1.6px 0 0 1.6px;border-radius:2px 3px 2px 4px;margin:5px 0 7px;background:var(--papier)}
+[data-app=bingo] .feld{position:relative;display:grid;place-items:center;aspect-ratio:var(--format);border:solid #3a302d;border-width:0 1.6px 1.6px 0;overflow:hidden;color:var(--tinte);font-family:inherit}
+[data-app=bingo] .feld:active{opacity:1;background:#0000000d}[data-app=bingo] .feld:focus-visible{outline-offset:-4px}
+[data-app=bingo] .feld .filz{position:absolute;inset:-1px;display:none}[data-app=bingo] .feld.quer .filz{background:repeating-linear-gradient(4deg,#fff3 0 2px,transparent 2px 5px,#0000000a 5px 6px,transparent 6px 9px),var(--f)}[data-app=bingo] .feld.an .filz{display:block}
+[data-app=bingo] .feld.malt .filz{animation:bingo-malen .45s ease-out}@keyframes bingo-malen{from{clip-path:polygon(0 0,0 0,0 100%,0 100%)}55%{clip-path:polygon(0 0,75% 0,45% 100%,0 100%)}to{clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}}
+[data-app=bingo] .t{position:relative;width:calc(100% - 7px);line-height:1.08;text-align:center;hyphens:manual;-webkit-hyphens:manual}
+[data-app=bingo] .t.trennen{hyphens:auto;-webkit-hyphens:auto;overflow-wrap:anywhere}[data-app=bingo] .t.kurz{max-height:calc(100% - 4px);overflow:hidden}
+[data-app=bingo] .dunkel .an .t{color:#fffaf3}
+[data-app=bingo] .herz{position:absolute;right:2px;top:2px;width:11px;height:11px;fill:#b3434f;stroke:#fffefb;stroke-width:2.5;paint-order:stroke;display:none}[data-app=bingo] .voll .herz{display:block}
+[data-app=bingo] .schreibt .feld{border-style:dashed}[data-app=bingo] .schreibt .feld.an .filz{opacity:.45}[data-app=bingo] .schreibt .dunkel .an .t{color:var(--tinte)}
+/* Übersicht */
+[data-app=bingo] .karten{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:26px 18px;margin-top:22px;align-items:start}
+[data-app=bingo] .karte{text-align:left;display:block}[data-app=bingo] .karte b{display:block;margin-top:10px;font-size:17px;line-height:1.25;overflow-wrap:anywhere}[data-app=bingo] .karte small{display:block;color:var(--soft);font-size:14px;line-height:1.3;margin-top:2px}
+[data-app=bingo] .karte.neu>span{display:grid;place-items:center;aspect-ratio:.82;border:2px dashed var(--rose2);border-radius:14px;color:var(--rose)}[data-app=bingo] .karte.neu .i{width:34px;height:34px}
+[data-app=bingo] .klein{padding:18px 8px 8px;border-radius:5px 5px 9px 9px}[data-app=bingo] .klein .ringe{left:6px;right:6px;top:-6px;height:18px;background-size:15px 18px,15px 13px;background-image:radial-gradient(circle at 50% 13px,#3a302d 0 2px,transparent 2.5px),linear-gradient(90deg,transparent 6px,#b9a49b 6px 7px,#a8938a 7px 8.5px,transparent 8.5px)}
+[data-app=bingo] .klein .raster{border-width:1px 0 0 1px;margin:2px 0 3px}[data-app=bingo] .klein .feld{border-width:0 1px 1px 0}
+[data-app=bingo] .leer{border-radius:14px;padding:30px 24px;margin-top:20px;font-size:21px;line-height:1.35;box-shadow:var(--shade)}[data-app=bingo] .leer .btn{margin-top:22px;font-family:-apple-system,system-ui,sans-serif;font-size:17px}[data-app=bingo] .leer .btn.main{background:#b9706f;color:#fff}
+/* Eine Karte */
+[data-app=bingo] .page.eine{max-width:600px;padding:0 12px calc(18px + env(safe-area-inset-bottom))}[data-app=bingo] .eine .bar{margin-bottom:16px}
+[data-app=bingo] .alle{display:flex;align-items:center;gap:4px;min-height:44px;color:var(--rose);font-weight:500;font-size:16px}[data-app=bingo] .alle .i{width:20px;height:20px}
+[data-app=bingo] .stand{text-align:center;color:var(--soft);font-size:16px;margin:13px 8px 11px}
+/* Fenster */
+[data-app=bingo] .fertig{width:auto;min-height:44px;border-radius:22px;padding:6px 20px}[data-app=bingo] .reihe{display:grid;grid-template-columns:60px 1fr 60px;gap:10px;margin-top:12px}
+[data-app=bingo] .sheet h3{font-size:16px;font-weight:600;margin:20px 4px 9px}[data-app=bingo] .vorschau{width:132px;margin:4px auto 18px}[data-app=bingo] .zahl{display:flex;align-items:center;gap:6px;flex:none!important}
+[data-app=bingo] .zahl button{width:44px;height:44px;border-radius:50%;background:var(--tint);font-size:24px;line-height:1}[data-app=bingo] .zahl button:disabled{opacity:.35}[data-app=bingo] .zahl output{min-width:30px;text-align:center;font-size:20px;font-weight:600}
+[data-app=bingo] .wahl{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}[data-app=bingo] .wahl button{min-height:44px;padding:6px 15px;border-radius:22px;background:var(--tint);font-size:16px}[data-app=bingo] .wahl [aria-pressed=true]{background:var(--rose);color:var(--on)}
+[data-app=bingo] .stifte{display:flex;justify-content:space-between;max-width:420px;gap:6px}[data-app=bingo] .stifte button{width:42px;height:42px;border-radius:50%;background:var(--f,conic-gradient(#eaa3a6,#f4ad63,#f3d36b,#74c4a2,#86bee0,#bea2dc,#eaa3a6));border:3px solid var(--bg)}[data-app=bingo] .stifte [aria-pressed=true]{box-shadow:0 0 0 3px var(--rose)}
+[data-app=bingo] .plaetze{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}[data-app=bingo] .plaetze button{display:block;text-align:center}[data-app=bingo] .plaetze span{position:relative;display:grid;place-items:center;aspect-ratio:1;max-width:84px;margin:auto;padding:11px;border-radius:18px;background:#fffefb;border:1.5px dashed var(--rose2);color:#b9706f}[data-app=bingo] .plaetze small{display:block;margin-top:5px;font-size:13px;color:var(--soft)}[data-app=bingo] .plaetze em{position:absolute;right:-6px;top:-6px;width:24px;height:24px;border-radius:50%;background:var(--rose);color:var(--on);display:grid;place-items:center}[data-app=bingo] .plaetze em .i{width:14px;height:14px;stroke-width:2.6}
+/* Große Bildschirme: Die Karte richtet sich nach der Höhe */
+@media(min-width:760px){[data-app=bingo] .page.eine{max-width:clamp(460px,calc((100dvh - 300px)*.87 + 24px),640px)}[data-app=bingo] .karten{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}}
+/* Feier bei voller Reihe */
+[data-app=bingo] .feier{position:fixed;inset:0;z-index:4;pointer-events:none;overflow:hidden;display:grid;place-items:center}
+[data-app=bingo] .feier b{font-size:min(15vw,84px);line-height:1.5;padding:0 .4em;color:#b3434f;text-shadow:0 0 3px #fffefb,0 0 3px #fffefb,0 0 6px #fffefb,0 0 18px #fffefb,0 0 30px #fffefb;animation:bingo-ruf 3.3s both;text-align:center}
+@keyframes bingo-ruf{0%{transform:scale(.3) rotate(-14deg);opacity:0}12%{transform:scale(1.15) rotate(-5deg);opacity:1}20%,82%{transform:scale(1) rotate(-5deg);opacity:1}to{transform:scale(1.05) rotate(-5deg);opacity:0}}
+[data-app=bingo] .feier i{position:absolute;top:-16px;width:9px;height:14px;animation:bingo-regen 2s ease-in both}@keyframes bingo-regen{to{transform:translate(var(--x),105vh) rotate(var(--d))}}
