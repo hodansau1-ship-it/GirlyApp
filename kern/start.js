@@ -4,6 +4,7 @@ import { G, ladeG, sichereG, look, jahrDaten } from './allgemein.js';
 import { backup, einlesen, loeschen, umfang, faellig } from './sicherung.js';
 import { sperren, gesperrt, pinWechseln } from './schutz.js';
 import { SYMBOL } from './symbol.js';
+import { regal } from './regal.js';
 import { VERSION } from '../config.js';
 import apps from '../apps/liste.js';
 
@@ -19,7 +20,7 @@ function schliessen() { try { offen?.mod.zu?.(); } catch (e) { console.error(e);
 async function zeige(id) {
   const app = apps.find(a => a.id === id && !a.bald), n = ++lauf; schliessen();
   if (!app) return startseite();
-  document.documentElement.dataset.app = id; $('#kopf').hidden = false; const root = frisch();
+  document.documentElement.dataset.app = id; document.documentElement.classList.remove('regal'); $('#kopf').hidden = false; const root = frisch();
   try {
     const [m] = await Promise.all([app.lade(), stile(app.css ?? [])]); if (n !== lauf) return;
     offen = { app, mod: m.default }; document.title = app.name; await m.default.auf(root);
@@ -40,9 +41,10 @@ $('#kopf').onclick = e => { if (e.target.closest('button')) zurStartseite(); };
 async function startseite(still) {
   const n = lauf; delete document.documentElement.dataset.app; document.title = 'GirlyApp';
   const infos = await Promise.all(apps.map(a => Promise.resolve(a.kachel?.()).catch(e => { console.error(e); return null; }))), u = await umfangKurz(); if (n !== lauf) return;
-  $('#kopf').hidden = true; stile([]); const root = frisch(), h = new Date().getHours(), t = today(), hi = (h < 5 ? 'Gute Nacht' : h < 11 ? 'Guten Morgen' : h < 18 ? 'Hallo' : 'Guten Abend') + (G.name ? `, ${G.name}` : '');
+  const liste = apps.map((a, i) => { const k = infos[i] ?? {}; return { id: a.id, foto: k.foto, name: k.name ?? a.name, text: a.bald ? 'Kommt bald' : k.text ?? a.text ?? '', ding: k.ding ?? a.ding ?? '' }; });
+  document.documentElement.classList.add('regal'); $('#kopf').hidden = true; stile([]); const root = frisch(), h = new Date().getHours(), t = today(), hi = (h < 5 ? 'Gute Nacht' : h < 11 ? 'Guten Morgen' : h < 18 ? 'Hallo' : 'Guten Abend') + (G.name ? `, ${G.name}` : '');
   root.innerHTML = `<main><div class="page start" ${still ? 'style="animation:none"' : ''}><header><div><p class="soft">${wday(t)}, ${long(t)}</p><h1>${esc(hi)}</h1></div><button class="round" data-e aria-label="Einstellungen">${ic('gear')}</button></header>
-    <div class="kacheln">${apps.map((a, i) => { const k = infos[i] ?? {}, bild = k.bild ?? a.bild ?? ''; return `<button class="kachel ${a.breit ? 'breit' : ''} ${k.foto ? 'foto' : ''}" data-app="${a.id}"><span class="bild">${bild}</span><span class="schrift"><b>${esc(k.name ?? a.name)}</b><small>${esc(a.bald ? 'Kommt bald' : k.text ?? a.text ?? '')}</small></span></button>`; }).join('')}</div>${hinweis(u)}</div></main>`;
+    ${regal(liste)}${hinweis(u)}</div></main>`;
   root.onclick = e => {
     const b = e.target.closest('button'); if (!b) return; if ('e' in b.dataset) einstellungen(); if ('backup' in b.dataset) sichern();
     const a = apps.find(x => x.id === b.dataset.app); if (a?.bald) ask({ title: a.name, text: a.bald, ok: 'Alles klar', no: '' }); else if (a) oeffne(a.id);

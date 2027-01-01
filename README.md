@@ -1,6 +1,6 @@
 # GirlyApp
 
-Eine private Web-App mit mehreren kleinen Apps unter einer Startseite: „Mein Jahr“ (Foto- und Videotagebuch mit Jahresfilm), „Bingo“ (eigene Karten zum Ausmalen) und „Journal“ (in Arbeit).
+Eine private Web-App mit mehreren kleinen Apps unter einer Startseite: „Mein Jahr“ (Foto- und Videotagebuch mit Jahresfilm), „Bingo“ (eigene Karten zum Ausmalen) und „Journal“ (Ringbuch mit Kalendern und Trackern).
 
 Alle Inhalte bleiben auf dem eigenen Gerät. In diesem Verzeichnis liegt nur die leere App.
 
@@ -20,7 +20,7 @@ Die App nie vom Home-Bildschirm löschen, ohne vorher ein Backup zu sichern: Dab
 
 Statische Seite ohne Build-Schritt.
 
-- `kern/`: Hülle mit Startseite, Einstellungen, PIN, Backup (`start.js`), Bausteine der Oberfläche (`ui.js`), gemeinsamer Speicher (`speicher.js`), Papier und Handlettering-Schriften (`papier.css`)
+- `kern/`: Hülle mit Startseite, Einstellungen, PIN, Backup (`start.js`), Bausteine der Oberfläche (`ui.js`), gemeinsamer Speicher (`speicher.js`), Regal der Startseite (`regal.js`), Papier und Handlettering-Schriften (`papier.css`)
 - `apps/<id>/`: je App ein Ordner, angemeldet in `apps/liste.js`
 - `style.css`: gemeinsames Aussehen, `sw.js`: Offline-Nutzung
 
@@ -33,10 +33,10 @@ Der Branch `gh-pages` ist die veröffentlichte App: Jeder Push dorthin geht sofo
 
 ```js
 export default {
-  id: 'bingo', name: 'Bingo', text: 'Felder zum Abhaken', bild: '<svg …>',   // breit: true für eine Kachel über die ganze Breite
+  id: 'bingo', name: 'Bingo', text: 'Felder zum Abhaken', ding: '<svg …>',   // Gegenstand im Regal, steht unten auf: preserveAspectRatio="xMidYMax"
   css: ['kern/papier.css', 'apps/bingo/style.css'],                           // gilt nur, solange die App offen ist
   lade: () => import('./app.js'),
-  kachel: async () => ({ text: '12 von 25 geschafft' }),                      // freiwillig: name, text, bild, foto zum aktuellen Stand
+  kachel: async () => ({ text: '12 von 25 geschafft' }),                      // freiwillig: name, text, ding zum aktuellen Stand
 };
 ```
 
@@ -64,4 +64,4 @@ export default {
 
 ## Lizenzen
 
-Enthält [Mediabunny](https://mediabunny.dev) (MPL-2.0, siehe `apps/mein-jahr/LICENSE-mediabunny.txt`) und die Schriften Pacifico, DynaPuff und Patrick Hand (SIL OFL, siehe `kern/schrift`). Melodien und Beispielbilder wurden eigens für die App erzeugt. Der Ordner `push` (Versanddienst für Mitteilungen) wird zurzeit nicht verwendet.
+Enthält [Mediabunny](https://mediabunny.dev) (MPL-2.0, siehe `apps/mein-jahr/LICENSE-mediabunny.txt`) und die Schriften Pacifico, DynaPuff, Patrick Hand und Nunito (SIL OFL, siehe `kern/schrift`). Melodien und Beispielbilder wurden eigens für die App erzeugt. Der Ordner `push` (Versanddienst für Mitteilungen) wird zurzeit nicht verwendet.
