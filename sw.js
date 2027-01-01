@@ -6,7 +6,7 @@ const FILES = ['./', 'index.html', 'style.css', 'config.js', 'manifest.webmanife
   ...in_('kern', 'start.js ui.js allgemein.js speicher.js sicherung.js archiv.js schutz.js pin.js symbol.js sticker.js papier.css schrift/pacifico.woff2 schrift/dynapuff.woff2 schrift/patrick-hand.woff2'), 'apps/liste.js',
   ...in_('apps/mein-jahr', 'kachel.js app.js style.css db.js store.js engine.js media.js book.js termine.js push.js mediabunny.js aac.js musik/morgenlicht.mp3 musik/sommerabend.mp3 musik/spieluhr.mp3 musik/wellen.mp3 musik/schneeflocken.mp3'),
   ...in_('apps/journal', 'kachel.js app.js seiten.js style.css'),
-  ...in_('apps/bingo', 'kachel.js'),
+  ...in_('apps/bingo', 'kachel.js app.js karte.js ideen.js style.css'),
 ];
 self.addEventListener('install', e => e.waitUntil(caches.open(STAND).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))));
 self.addEventListener('activate', e => e.waitUntil((async () => { for (const k of await caches.keys()) if (/^(mein-jahr|girlyapp)-/.test(k) && k !== STAND) await caches.delete(k); await self.clients.claim(); })()));

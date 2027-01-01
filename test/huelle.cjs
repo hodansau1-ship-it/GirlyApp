@@ -24,7 +24,7 @@ run('Öffnen und Zurück',async p=>{
   ok('Zurückwischen verliert keine Notiz',await p.inputValue('textarea')==='Halb getippt'&&await p.evaluate(()=>location.hash==='#mein-jahr'));await p.click('[data-save]');await p.waitForSelector('[data-save]',{state:'detached'});
   await p.click('#kopf button');await p.waitForSelector('.kacheln');ok('Kachel weiß von heute',(await p.innerText('[data-app=mein-jahr]')).includes('festgehalten'));
   for(let i=0;i<6;i++){await p.evaluate(()=>{location.hash='mein-jahr';setTimeout(()=>{location.hash=''},Math.random()*60)});await p.waitForTimeout(150)}await p.waitForSelector('.kacheln');ok('Schnelles Hin und Her',await p.locator('#buehne').count()===1&&await p.locator('#kopf').isHidden()&&await p.locator('#main').count()===0);
-  await p.click('[data-app=bingo]');await p.click('[data-y]');ok('Platzhalter',await p.locator('.kacheln').count()===1);
+  await p.click('[data-app=bingo]');await p.waitForSelector('[data-neu]');ok('Bingo öffnet sich',1);await p.click('#kopf button');await p.waitForSelector('.kacheln');
   await p.evaluate(()=>{location.hash='gibtesnicht'});await p.waitForTimeout(300);ok('Unbekannte Adresse',await p.locator('.kacheln').count()===1)}),
 run('Einstellungen',async p=>{
   await p.click('[data-e]');await p.fill('[data-g=name]','Neu <b>');await p.locator('[data-g=name]').blur();await p.selectOption('[data-g=scheme]','rose');await p.selectOption('[data-g=mode]','dark');await p.click('[data-zu]');await p.waitForFunction(()=>document.querySelector('h1').textContent.includes('Neu <b>'));

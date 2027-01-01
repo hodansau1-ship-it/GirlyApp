@@ -1,6 +1,6 @@
 # GirlyApp
 
-Eine private Web-App mit mehreren kleinen Apps unter einer Startseite: „Mein Jahr“ (Foto- und Videotagebuch mit Jahresfilm), „Journal“ und „Bingo“ (in Arbeit).
+Eine private Web-App mit mehreren kleinen Apps unter einer Startseite: „Mein Jahr“ (Foto- und Videotagebuch mit Jahresfilm), „Bingo“ (eigene Karten zum Ausmalen) und „Journal“ (in Arbeit).
 
 Alle Inhalte bleiben auf dem eigenen Gerät. In diesem Verzeichnis liegt nur die leere App.
 
