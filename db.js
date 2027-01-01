@@ -1,0 +1,47 @@
+// Alle Daten liegen nur auf diesem Gerät. Demo und echte Daten haben getrennte Datenbanken.
+// Aufnahmen werden als reine Bytes gespeichert: Safari kann Blob-Objekte in IndexedDB nicht überall zuverlässig ablegen
+// (etwa im privaten Modus). Angaben und Aufnahmen sind getrennt, damit nie alle Aufnahmen gleichzeitig geladen werden.
+const VERSION = 2;
+const upgrade = (db, from) => {   // künftige Versionen ergänzen hier Schritte, ohne Vorhandenes zu löschen
+  if (from < 1) { db.createObjectStore('entries', { keyPath: 'date' }); db.createObjectStore('music', { keyPath: 'id' }); db.createObjectStore('meta'); }
+  if (from < 2) db.createObjectStore('media');
+};
+const bytes = b => b.arrayBuffer();
+export async function openData(demo) {
+  const name = demo ? 'meinjahr-demo' : 'meinjahr';
+  const db = await new Promise((res, rej) => {
+    const r = indexedDB.open(name, VERSION);
+    r.onupgradeneeded = e => upgrade(r.result, e.oldVersion);
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    r.onblocked = () => rej(new Error('Die App ist noch in einem anderen Fenster offen'));
+  });
+  db.onversionchange = () => db.close();
+  const run = (stores, mode, fn) => new Promise((res, rej) => {
+    let out, t; const bad = () => rej(t.error ?? new Error('Speichern fehlgeschlagen'));
+    t = db.transaction(stores, mode); t.oncomplete = () => res(out); t.onerror = t.onabort = bad;
+    try { fn(n => t.objectStore(n), q => { q.onsuccess = () => { out = q.result; }; }); } catch (e) { try { t.abort(); } catch { /* schon beendet */ } rej(e); }
+  });
+  const raw = s => run([s], 'readonly', (o, k) => k(o(s).getAll()));
+  const d = {
+    demo,
+    entries: async () => (await raw('entries')).map(e => ({ ...e, thumb: new Blob([e.thumb], { type: 'image/jpeg' }) })),
+    music: async () => (await raw('music')).sort((a, b) => a.pos - b.pos),
+    async media(key, type) { const b = await run(['media'], 'readonly', (o, r) => r(o('media').get(key))); if (!b) throw new Error('Diese Aufnahme wurde auf dem Gerät nicht gefunden.'); return new Blob([b], { type }); },
+    // Angaben und Aufnahme werden zusammen gespeichert oder gar nicht. `old` ist der bisherige Tag, falls er geändert wurde.
+    async putEntry({ blob, thumb, ...e }, old) {
+      const [m, t] = [await bytes(blob), await bytes(thumb)];
+      await run(['entries', 'media'], 'readwrite', o => { o('media').put(m, e.date); o('entries').put({ ...e, size: m.byteLength, type: blob.type, thumb: t }); if (old && old !== e.date) { o('entries').delete(old); o('media').delete(old); } });
+    },
+    delEntry: k => run(['entries', 'media'], 'readwrite', o => { o('entries').delete(k); o('media').delete(k); }),
+    async putMusic({ blob, ...m }) { const b = await bytes(blob); await run(['music', 'media'], 'readwrite', o => { o('media').put(b, 'musik:' + m.id); o('music').put({ ...m, size: b.byteLength, type: blob.type }); }); },
+    sortMusic: list => run(['music'], 'readwrite', o => { list.forEach(m => o('music').put(m)); }),
+    delMusic: k => run(['music', 'media'], 'readwrite', o => { o('music').delete(k); o('media').delete('musik:' + k); }),
+    getMeta: k => run(['meta'], 'readonly', (o, r) => r(o('meta').get(k))),
+    setMeta: (k, v) => run(['meta'], 'readwrite', o => { o('meta').put(v, k); }),
+    clear: () => run(['entries', 'music', 'meta', 'media'], 'readwrite', o => { ['entries', 'music', 'meta', 'media'].forEach(s => o(s).clear()); }),
+  };
+  // Daten aus Version 1 übernehmen. Schlägt ein Eintrag fehl, bleibt er unverändert liegen.
+  for (const e of await raw('entries')) if (e.blob) await d.putEntry(e).catch(() => {});
+  for (const m of await raw('music')) if (m.blob) await d.putMusic(m).catch(() => {});
+  return d;
+}

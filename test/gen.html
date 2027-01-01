@@ -1,0 +1,2 @@
+<body style="margin:0"><canvas id=c></canvas><script type=module>import {S} from '/scenes.js';
+window.shot=async(n,w,h,t,hue=0)=>{const c=document.getElementById('c');c.width=w;c.height=h;const x=c.getContext('2d');S[n](x,w,h,t);if(hue){x.globalCompositeOperation='soft-light';x.fillStyle=hue>0?'rgba(255,190,150,.5)':'rgba(150,170,220,.45)';x.fillRect(0,0,w,h)}return c.toDataURL('image/jpeg',.82).slice(23)};window.ok=1</script>

@@ -1,0 +1,9 @@
+{
+  "name": "mein-jahr-push",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "vars": { "ALLOWED_ORIGIN": "https://hodansau1-ship-it.github.io" },
+  "kv_namespaces": [{ "binding": "DATA" }],
+  "triggers": { "crons": ["*/5 * * * *"] }
+}

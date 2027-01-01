@@ -1,0 +1,3 @@
+const {chromium}=require('/opt/node22/lib/node_modules/playwright'),fs=require('fs'),s=fs.readFileSync(__dirname+'/../app.js','utf8');
+(async()=>{const b=await chromium.launch({executablePath:'/usr/bin/google-chrome'});const line=s.split('\n').find(l=>l.startsWith('const ICON'));const svg=eval(line.replace('const ICON =','')).replace(/rx="40"/,'rx="0"');
+for(const n of [180,192,512]){const p=await b.newPage({viewport:{width:n,height:n}});await p.setContent(`<style>*{margin:0}svg{display:block;width:${n}px;height:${n}px}</style>${svg}`);await p.screenshot({path:`${__dirname}/../icons/icon-${n}.png`});}await b.close()})()
