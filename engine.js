@@ -13,19 +13,34 @@ const ease = x => x * x * (3 - 2 * x);
 
 export const DEFAULTS = {
   width: 1080, height: 1920, bitrate: 6e6, photoSeconds: 2, transition: 0.4, blur: true,
-  showDate: true, showMonths: true, title: 'Mein Jahr', subtitle: '', outro: 'Bis zum nächsten Jahr',
+  showDate: true, showNotes: false, showMonths: true, intro: 'karte', cover: '', title: 'Mein Jahr', subtitle: '', outro: 'Bis zum nächsten Jahr',
   musicVolume: 0.8, videoVolume: 0.5, fadeIn: 1, fadeOut: 2.5,
 };
 
+// Filmanfang. Sind es zu wenige Aufnahmen für Collage oder Rückblick, wird daraus der Titel auf einem Foto.
+const FLASH = .34;   // unter drei Bildwechsel pro Sekunde, damit es nicht flackert
+const spread = (list, n) => list.length <= n ? list : Array.from({ length: n }, (_, i) => list[Math.round(i * (list.length - 1) / (n - 1))]);
+export function introClip(items, s) {
+  let style = s.intro; if (!items.length || style === 'ohne') return null;
+  if ((style === 'collage' && items.length < 4) || (style === 'rueckblick' && items.length < 3)) style = 'foto';
+  const clip = { id: 'intro', kind: 'intro', style, title: s.title, sub: s.subtitle };
+  if (style === 'foto') return { ...clip, picks: [items.find(x => x.date === s.cover) ?? items.find(x => x.kind === 'photo') ?? items[0]], dur: 3 };
+  if (style === 'collage') return { ...clip, picks: spread(items, items.length >= 12 ? 12 : items.length >= 6 ? 6 : 4), dur: 3.5 };
+  if (style === 'rueckblick') { const picks = spread(items, 8); return { ...clip, picks, dur: picks.length * FLASH + 1.7 }; }
+  return { id: 'intro', kind: 'card', title: s.title, sub: s.subtitle, dur: 2.5 };
+}
+const noteOf = (it, s) => s.showNotes ? String(it.note ?? '').replace(/\s+/g, ' ').trim() : '';
+
 // items: [{id, kind:'photo'|'video', blob, date:'YYYY-MM-DD', start?, seconds?}]
 export function buildTimeline(items, s) {
-  const list = [{ id: 'intro', kind: 'card', title: s.title, sub: s.subtitle, dur: 2.5 }];
-  let month = '';
-  for (const it of [...items].sort((a, b) => a.date < b.date ? -1 : 1)) {
+  const sorted = [...items].sort((a, b) => a.date < b.date ? -1 : 1), intro = introClip(sorted, s), list = intro ? [intro] : [];
+  let month = intro || !sorted.length ? '' : sorted[0].date.slice(0, 7);   // ohne Vorspann beginnt der Film direkt mit der ersten Erinnerung
+  for (const it of sorted) {
     const m = it.date.slice(0, 7);
     if (s.showMonths && m !== month) list.push({ id: 'm' + m, kind: 'card', title: MONTHS[+m.slice(5) - 1], sub: m.slice(0, 4), dur: 1.4 });
     month = m;
-    list.push({ ...it, dur: it.kind === 'video' ? clamp(it.seconds ?? 2, 0.5, 2) : clamp(s.photoSeconds, 1, 3) });
+    const note = noteOf(it, s), secs = clamp(s.photoSeconds, 1, 3);   // Fotos mit langem Kommentar bleiben länger stehen, damit man ihn lesen kann
+    list.push({ ...it, note, dur: it.kind === 'video' ? clamp(it.seconds ?? 2, 0.5, 2) : note ? Math.max(secs, Math.min(5, 1 + note.length / 20)) : secs });
   }
   list.push({ id: 'outro', kind: 'card', title: s.outro, sub: '', dur: 2.5 });
   let t = 0;
@@ -66,6 +81,25 @@ function paintFitted(ctx, src, sw, sh, W, H, blur, tmp) {
   ctx.drawImage(src, (W - sw * k) / 2, (H - sh * k) / 2, sw * k, sh * k);
 }
 
+function paintCover(ctx, img, x, y, w, h) {
+  const k = Math.max(w / img.naturalWidth, h / img.naturalHeight), sw = w / k, sh = h / k; ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, (img.naturalWidth - sw) / 2, (img.naturalHeight - sh) / 2, sw, sh, x, y, w, h);
+}
+// Umbruch nach Wörtern. Überlange Wörter werden geteilt.
+function wrap(ctx, text, max) {
+  const out = []; let line = '';
+  for (let word of text.split(' ')) {
+    if (line && ctx.measureText(`${line} ${word}`).width <= max) { line += ` ${word}`; continue; }
+    if (line) out.push(line);
+    while (ctx.measureText(word).width > max) { const ch = [...word]; let n = ch.length - 1; while (n > 1 && ctx.measureText(ch.slice(0, n).join('')).width > max) n--; out.push(ch.slice(0, n).join('')); word = ch.slice(n).join(''); }
+    line = word;
+  }
+  if (line) out.push(line); return out;
+}
+const SERIF = '"New York", ui-serif, Georgia, serif', SANS = '-apple-system, system-ui, sans-serif';
+function fitText(ctx, text, max, size, min, rows) {
+  for (;;) { ctx.font = `500 ${size}px ${SERIF}`; const lines = wrap(ctx, text, max); if (lines.length <= rows || size <= min) return { lines, size }; size = Math.max(min, size * .94); }
+}
 async function loadImage(blob) {
   const url = URL.createObjectURL(blob), img = new Image();
   try { img.src = url; await guard(img.decode(), 20000, 'Foto lädt nicht'); return img; } finally { URL.revokeObjectURL(url); }
@@ -77,7 +111,7 @@ class Renderer {
     this.out = canvas(s.width, s.height);
     this.ctx = this.out.getContext('2d', { alpha: false });
     this.tmp = [canvas(36, 64), canvas(144, 256)];
-    this.skipped = new Set();
+    this.skipped = new Set(); this.notes = new Map();
   }
   async open(clip, from) {
     const { width: W, height: H, blur } = this.s, c = canvas(W, H), ctx = c.getContext('2d', { alpha: false });
@@ -98,7 +132,8 @@ class Renderer {
         h.k = k0 - 1;
         await this.advance(h, Math.max(from, clip.at));
         if (!h.painted) throw new Error('Video liefert kein Bild');
-      } else this.card(ctx, clip);
+      } else if (clip.kind === 'intro') await this.intro(h, from);
+      else this.card(ctx, clip);
     } catch (e) {
       if (clip.kind === 'card') throw e;
       // Ein defektes Bild darf nicht den ganzen Film verhindern. Es wird gemeldet und neutral dargestellt.
@@ -113,6 +148,39 @@ class Renderer {
     try { const img = await loadImage(h.clip.thumb); paintFitted(h.ctx, img, img.naturalWidth, img.naturalHeight, W, H, this.s.blur, this.tmp); }
     catch { h.ctx.fillStyle = '#eadfd2'; h.ctx.fillRect(0, 0, W, H); }
   }
+  // Videos erscheinen im Vorspann mit ihrem Vorschaubild. Ein unlesbares Bild hält den Film nicht auf.
+  async pick(it) {
+    for (const get of it.kind === 'photo' ? [it.load, () => it.thumb] : [() => it.thumb]) try { return await loadImage(await get()); } catch { /* nächster Weg */ }
+    return null;
+  }
+  async intro(h, t) {
+    const { ctx, clip } = h, { width: W, height: H } = this.s, { picks } = clip;
+    if (clip.style === 'collage') {
+      if (h.ready) return; h.ready = true;
+      const cols = picks.length === 12 ? 3 : 2, rows = picks.length / cols, g = W * .022, w = (W - g * (cols + 1)) / cols, hh = (H - g * (rows + 1)) / rows;
+      ctx.fillStyle = '#faf5ee'; ctx.fillRect(0, 0, W, H);
+      for (const [i, it] of picks.entries()) {
+        const x = g + i % cols * (w + g), y = g + Math.floor(i / cols) * (hh + g), img = cols === 2 ? await this.pick(it) : await loadImage(it.thumb).catch(() => null);
+        ctx.save(); ctx.beginPath(); ctx.roundRect(x, y, w, hh, W * .03); ctx.clip();
+        if (img) { paintCover(ctx, img, x, y, w, hh); img.src = ''; } else { ctx.fillStyle = '#eadfd2'; ctx.fillRect(x, y, w, hh); } ctx.restore();
+      }
+      const b = this.title(ctx, clip, W * .74, W * .115, null), pw = W * .86, ph = b + W * .17;
+      ctx.fillStyle = 'rgba(255,253,249,.94)'; ctx.beginPath(); ctx.roundRect((W - pw) / 2, (H - ph) / 2, pw, ph, W * .07); ctx.fill();
+      this.title(ctx, clip, W * .74, W * .115, ['#5b4039', '#96716a']); return;
+    }
+    const i = clip.style === 'foto' ? 0 : clamp(Math.floor((t - clip.at) / FLASH + 1e-6), 0, picks.length - 1); if (h.index === i) return; h.index = i;
+    const img = await this.pick(picks[i]); if (img) { paintCover(ctx, img, 0, 0, W, H); img.src = ''; } else { ctx.fillStyle = '#eadfd2'; ctx.fillRect(0, 0, W, H); }
+  }
+  // Titel und Untertitel, als Block in der Bildmitte. Ohne Farben wird nur die Höhe berechnet.
+  title(ctx, clip, max, size, colors) {
+    const { width: W, height: H } = this.s, f = fitText(ctx, clip.title, max, size, W * .05, 3), lh = f.size * 1.16; let sub = W * .045;
+    if (clip.sub) { ctx.font = `400 ${sub}px ${SANS}`; const w = ctx.measureText(clip.sub).width; if (w > max) sub *= max / w; }
+    const all = lh * f.lines.length + (clip.sub ? W * .085 : 0); if (!colors) return all;
+    ctx.textAlign = 'center'; ctx.fillStyle = colors[0]; ctx.font = `500 ${f.size}px ${SERIF}`; let y = (H - all) / 2 + f.size * .88;
+    for (const l of f.lines) { ctx.fillText(l, W / 2, y); y += lh; }
+    if (clip.sub) { ctx.font = `400 ${sub}px ${SANS}`; ctx.fillStyle = colors[1]; ctx.fillText(clip.sub, W / 2, (H + all) / 2 - W * .01); }
+    return all;
+  }
   card(ctx, clip) {
     const { width: W, height: H } = this.s, g = ctx.createLinearGradient(0, 0, W * .4, H);
     g.addColorStop(0, '#fbf5ec'); g.addColorStop(1, '#ecd3cd');
@@ -124,6 +192,7 @@ class Renderer {
     if (clip.sub) { ctx.font = `400 ${W * .045}px -apple-system, system-ui, sans-serif`; ctx.fillStyle = '#96716a'; ctx.fillText(clip.sub, W / 2, H * .49 + W * .1); }
   }
   async advance(h, t) {
+    if (h.clip.kind === 'intro') return this.intro(h, t);
     if (!h.frames) return;
     const want = Math.floor((t - h.clip.at) * FPS + 1e-4);
     while (h.k < want) {
@@ -156,19 +225,27 @@ class Renderer {
       try { await this.advance(h, t); } catch { this.skipped.add(c.id); await this.still(h); }
       const p = (t - c.at) / c.dur;
       ctx.globalAlpha = c === now[0] || !s.transition ? 1 : ease(clamp((t - c.at) / s.transition, 0, 1));
-      if (c.kind === 'photo') {
+      if (c.kind === 'photo' || c.style === 'foto') {
         const z = 1 + .035 * p, w = s.width * z, hh = s.height * z;
         ctx.drawImage(h.c, (s.width - w) / 2, (s.height - hh) / 2, w, hh);
       } else ctx.drawImage(h.c, 0, 0);
-      if (s.showDate && c.date) this.stamp(c.date);
+      if (c.style === 'foto' || c.style === 'rueckblick') {
+        const a = ease(clamp((t - c.at - (c.style === 'foto' ? .2 : c.picks.length * FLASH)) / .45, 0, 1));
+        if (a) { ctx.globalAlpha = a; ctx.fillStyle = 'rgba(50,36,32,.38)'; ctx.fillRect(0, 0, s.width, s.height); ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowBlur = s.width * .02; this.title(ctx, c, s.width * .84, s.width * .135, ['#fff', '#fff']); ctx.shadowBlur = 0; ctx.shadowColor = 'transparent'; }
+      }
+      if (c.date && (s.showDate || c.note)) this.stamp(c);
     }
     ctx.globalAlpha = 1;
   }
-  stamp(date) {
-    const { ctx, s } = this, [y, m, d] = date.split('-').map(Number);
-    ctx.font = `500 ${s.width * .038}px -apple-system, system-ui, sans-serif`; ctx.textAlign = 'center';
-    ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = s.width * .012; ctx.fillStyle = '#fff';
-    ctx.fillText(`${d}. ${MONTHS[m - 1]} ${y}`, s.width / 2, s.height * .925);
+  // Kommentar und Datum am unteren Rand, auf einem weichen dunklen Verlauf.
+  stamp(c) {
+    const { ctx, s } = this, { width: W, height: H } = s, [y, m, d] = c.date.split('-').map(Number), base = H * .925;
+    let f = this.notes.get(c); if (c.note && !f) this.notes.set(c, f = fitText(ctx, c.note, W * .84, W * .056, W * .038, 4));
+    const lh = f ? f.size * 1.24 : 0, up = s.showDate ? W * .075 : 0, top = base - (f ? up + lh * f.lines.length : W * .04), g = ctx.createLinearGradient(0, top - W * .2, 0, H);
+    g.addColorStop(0, 'rgba(45,25,20,0)'); g.addColorStop(f ? .45 : .7, `rgba(45,25,20,${f ? .46 : .3})`); g.addColorStop(1, `rgba(45,25,20,${f ? .68 : .45})`); ctx.fillStyle = g; ctx.fillRect(0, top - W * .2, W, H - top + W * .2);
+    ctx.textAlign = 'center'; ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = W * .012; ctx.fillStyle = '#fff';
+    if (f) { ctx.font = `500 ${f.size}px ${SERIF}`; f.lines.forEach((l, i) => ctx.fillText(l, W / 2, base - up - (f.lines.length - 1 - i) * lh)); }
+    if (s.showDate) { ctx.font = `500 ${W * .038}px ${SANS}`; ctx.fillText(`${d}. ${MONTHS[m - 1]} ${y}`, W / 2, base); }
     ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
   }
   async dispose() { for (const h of [...this.live.values()]) await this.close(h); free(this.out); this.tmp.forEach(free); }
@@ -181,12 +258,14 @@ async function renderSegment(r, s, enc, from, to, signal, tick) {
   const out = new MB.Output({ format: new MB.Mp4OutputFormat({ fastStart: 'in-memory' }), target });
   const src = new MB.CanvasSource(r.out, { codec: family(enc.codec), fullCodecString: enc.codec, bitrate: s.bitrate, keyFrameInterval: 2, latencyMode: enc.mode });
   out.addVideoTrack(src, { frameRate: FPS });
+  // Bei den harten Schnitten im Rückblick ein vollständiges Einzelbild, damit nichts vom vorigen Bild stehen bleibt
+  const first = r.tl.clips[0], cuts = new Set(first.style === 'rueckblick' ? first.picks.map((_, i) => Math.ceil(i * FLASH * FPS - 1e-4)) : []);
   try {
     await guard(out.start(), 15000, 'Das Video lässt sich nicht beginnen');
     for (let f = from; f < to; f++) {
       check(signal);
       await r.draw(f);
-      await guard(src.add((f - from) / FPS, 1 / FPS), 10000, 'Der Video-Encoder reagiert nicht');
+      await guard(src.add((f - from) / FPS, 1 / FPS, { keyFrame: f === from || cuts.has(f) }), 10000, 'Der Video-Encoder reagiert nicht');
       tick(f + 1);
       if (f % 15 === 0) await new Promise(q => setTimeout(q));   // Oberfläche bleibt bedienbar
     }
@@ -348,7 +427,7 @@ export async function exportFilm({ items, music = [], settings = {}, onProgress 
     if (!sup.aac) throw new Error('Das Gerät kann den Ton nicht verarbeiten.');
     Object.assign(s, { width: sup.enc.width, height: sup.enc.height, bitrate: sup.enc.bitrate });
     const tl = buildTimeline(items, s);
-    const job = await hash([s.width, s.height, s.bitrate, s.transition, s.blur, s.showDate, tl.frames, tl.clips.map(c => [c.id, c.title, c.sub, c.at, c.dur, c.start, c.size])]);
+    const job = await hash([s.width, s.height, s.bitrate, s.transition, s.blur, s.showDate, tl.frames, tl.clips.map(c => [c.id, c.title, c.sub, c.at, c.dur, c.start, c.size, c.note, c.style, c.picks?.map(p => p.id)])]);
     for (const k of await store.keys()) if (!k.startsWith(job)) await store.drop(k);
     const n = Math.ceil(tl.frames / (SEG * FPS)), stats = { duration: tl.duration, segments: n, resumed: 0, retries: 0, builtInAac: sup.aacBuiltIn, width: s.width, reduced: s.width < want };
     // Alle Abschnitte müssen mit denselben Einstellungen entstehen, sonst lassen sie sich nicht zusammenfügen.

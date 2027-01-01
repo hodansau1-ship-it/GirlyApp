@@ -14,7 +14,9 @@ def c(m,p,b=None,t=150):
     r=U.Request('http://127.0.0.1:4455'+p,method=m,data=None if b is None else json.dumps(b).encode(),headers={'content-type':'application/json'})
     try: return json.load(op.open(r,timeout=t))['value']
     except U.HTTPError as e: print('FEHLER',e.read().decode()[:600]);raise SystemExit(1)
-time.sleep(2)
+for _ in range(60):   # wartet, bis der Testbrowser bereit ist
+    try: op.open('http://127.0.0.1:4455/status',timeout=2);break
+    except OSError: time.sleep(.5)
 try:
     s=c('POST','/session',{'capabilities':{'alwaysMatch':{'webkitgtk:browserOptions':{'binary':'/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/MiniBrowser','args':['--automation']}}}})
     i='/session/'+s['sessionId'];print(s['capabilities'].get('browserName'),s['capabilities'].get('browserVersion'))

@@ -1,5 +1,5 @@
 // Offline-Nutzung und Mitteilungen. Bei jeder neuen Fassung STAND erhöhen. Erinnerungen liegen woanders und bleiben unberührt.
-const STAND = 'mein-jahr-1.2.0';
+const STAND = 'mein-jahr-1.3.0';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'config.js', 'pin.js', 'push.js', 'db.js', 'store.js', 'engine.js', 'media.js', 'backup.js', 'mediabunny.js', 'aac.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
   ...['morgenlicht', 'sommerabend', 'spieluhr', 'wellen', 'schneeflocken'].map(n => `musik/${n}.mp3`)];
 self.addEventListener('install', e => e.waitUntil(caches.open(STAND).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))));

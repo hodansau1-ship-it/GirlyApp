@@ -91,3 +91,10 @@ textarea{width:100%;border:1px solid var(--line);background:var(--card);border-r
 .film{display:grid;grid-template-columns:300px 1fr;gap:0 34px}.film>header{grid-column:1/3}.film .reel{width:280px}.film .left{position:sticky;top:0;align-self:start}}
 @media(max-width:359px){.prog{gap:14px;padding:16px}.ring{width:104px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.intros{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 10px;margin-top:10px}.intros button{font-size:14px;line-height:1.25;color:var(--soft);display:grid;gap:7px;align-content:start}.intros [aria-pressed=true]{color:var(--ink);font-weight:600}
+.tile{position:relative;display:grid;place-items:center;aspect-ratio:3/4;border-radius:16px;overflow:hidden;background:linear-gradient(155deg,#fbf5ec,#ecd3cd);color:#5b4039;box-shadow:var(--shade)}.intros [aria-pressed=true] .tile{outline:3px solid var(--rose);outline-offset:2px}
+.tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.tile u{position:absolute;inset:0;background:rgba(50,36,32,.38)}.tile b{position:relative;font:500 15px/1.15 "New York",ui-serif,Georgia,serif;padding:6px;max-width:100%;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.tile.foto b,.tile.rueckblick b{color:#fff;text-shadow:0 1px 6px #0006}
+.tile u+b{color:#fff}.tile .mini{position:absolute;inset:0;padding:3px;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:3px;background:#faf5ee}.tile .mini img{position:static;min-height:0;border-radius:5px}.tile.collage b{background:#fffdf9f0;border-radius:9px;margin:0 8px}
+.tile .flash{position:absolute;inset:0;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px}.tile .flash img{position:static}
+.covers{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.covers button{aspect-ratio:3/4;border-radius:12px;overflow:hidden}.covers img{width:100%;height:100%;object-fit:cover;display:block}.covers [aria-pressed=true]{outline:3px solid var(--rose);outline-offset:1px}
