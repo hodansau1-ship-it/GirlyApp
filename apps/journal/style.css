@@ -1,0 +1,77 @@
+/* Journal: Ringbuch aus rosa Leder mit gepunktetem Papier. Das Papier bleibt auch in der dunklen Darstellung hell. */
+[data-app=journal] .jbuch{flex:1;min-height:0;display:flex;justify-content:center;padding:10px 10px 10px 6px;background:#eec3c8;overflow:hidden;position:relative}
+[data-app=journal] .jbuch::before{content:"";position:absolute;inset:4px;border:1.5px dashed #c98e97;border-radius:14px;pointer-events:none}
+[data-app=journal][data-mode=dark] .jbuch{background:#7c5258}[data-app=journal][data-mode=dark] .jbuch::before{border-color:#a97b82}
+[data-app=journal] .jseite{position:relative;flex:1;max-width:760px}
+[data-app=journal] .jstapel{position:absolute;inset:0 0 0 14px;perspective:3000px;perspective-origin:30% 45%}
+[data-app=journal] .blatt{position:absolute;inset:0;container-type:inline-size;overflow:hidden auto;overscroll-behavior:contain;border-radius:5px 10px 10px 5px;background:#fffefb;box-shadow:0 2px 10px #5a2f3530,3px 3px 0 -1px #f6efe8,4px 4px 3px #5a2f3530;transform-origin:left center;backface-visibility:hidden;-webkit-backface-visibility:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+[data-app=journal] .blatt>.papier{position:relative;min-height:100%;padding:10px 14px 28px 40px;font-size:18px;line-height:1.25}
+[data-app=journal] .jringe{position:absolute;inset:0;pointer-events:none}[data-app=journal] .jringe svg{position:absolute;left:0;width:44px;height:26px;margin-top:-13px}
+[data-app=journal] .papier button{color:inherit}[data-app=journal] .papier button:focus-visible{outline:3px solid #2e2826;outline-offset:1px;position:relative;z-index:1}
+
+/* Überschriften */
+[data-app=journal] .kopfzeile{min-height:17cqw;display:grid;place-items:center;padding:1cqw 0 2cqw;margin-left:-16px}
+[data-app=journal] .papier h1{font-size:var(--g);line-height:1.25;max-width:64cqw;text-align:center;text-wrap:balance;overflow-wrap:anywhere;color:#2e2826}
+[data-app=journal] .papier h1.lettering,[data-app=journal] .papier h1 .lettering{font-family:Lettering,cursive;font-weight:400;line-height:1.45}
+[data-app=journal] .papier h1.bauchig{font-family:Bauchig,cursive;font-weight:700;line-height:1.1}[data-app=journal] .bauchig span span{-webkit-text-stroke:.14em #2e2826;paint-order:stroke fill;stroke-linejoin:round}[data-app=journal] .wort{display:inline-block}
+[data-app=journal] .papier h1.schattig{display:grid;place-items:center;max-width:66cqw}[data-app=journal] .schattig>*{grid-area:1/1}[data-app=journal] .schattig .hinten{font:700 calc(var(--g)*1.08)/1 Hand,cursive;transform:scaleY(1.65);text-transform:uppercase;white-space:nowrap;color:#d9d3d0;letter-spacing:.02em}[data-app=journal] .schattig .lettering{position:relative;z-index:1;font-size:.9em;color:#57504e}
+
+/* Wechsel von Jahr und Monat */
+[data-app=journal] .wechsel{display:flex;align-items:center;justify-content:center;gap:4px}[data-app=journal] .wechsel b{font:400 23px/1 Hand,cursive;min-width:130px;text-align:center}[data-app=journal] .wechsel button{width:44px;height:44px;display:grid;place-items:center}[data-app=journal] .wechsel .i{width:20px}
+
+/* Felder */
+[data-app=journal] .jraster,[data-app=journal] .gtage,[data-app=journal] .mgross{display:grid;gap:1.3px}
+[data-app=journal] .jraster{grid-template-columns:20px repeat(12,1fr);grid-auto-rows:23px;gap:0}
+[data-app=journal] .jraster .mon{font-size:18px;height:32px;margin-top:-9px;padding-top:4px}[data-app=journal] .tnr{font-size:14px;line-height:23px;text-align:right;padding-right:5px}
+[data-app=journal] [data-tag],[data-app=journal] [data-hak]{outline:1.3px solid #2e2826;outline-offset:-.65px;position:relative;font-size:16px;line-height:1}
+[data-app=journal] .kein{background:repeating-linear-gradient(135deg,#0000 0 4px,#2e282618 4px 5px)}
+[data-app=journal] .heute::after{content:"";position:absolute;inset:1px;border:2.5px solid #c8475f;border-radius:3px;pointer-events:none}
+[data-app=journal] .filz:nth-child(3n){background-position:3px 0}[data-app=journal] .filz:nth-child(5n+1){background-position:6px 0}
+[data-app=journal] .frisch{animation:ausmalen .35s ease-out}@keyframes ausmalen{from{background-size:0 100%;background-color:transparent}60%{background-color:transparent}to{background-size:100% 100%}}
+[data-app=journal] .jspalten{display:flex;flex-direction:column;gap:14px}[data-app=journal] .jspalten .tipp{margin:0}[data-app=journal] .jneben{order:-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px 4px}[data-app=journal] .jspalten .stifte{display:contents}
+[data-app=journal] .stifte{display:flex;flex-wrap:wrap;gap:2px 4px}[data-app=journal] .stifte button,[data-app=journal] .heuteknopf{display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 10px 4px 6px;border-radius:12px;font-size:18px;text-align:left;border:1.5px solid transparent}
+[data-app=journal] .stifte i,[data-app=journal] .heuteknopf i{width:22px;height:22px;border:1.5px solid #2e2826;flex:none}[data-app=journal] .stifte [aria-pressed=true]{border-color:#2e2826;background:#f6ece6;border-radius:14px 10px 15px 9px}
+[data-app=journal] .radierer{background:linear-gradient(135deg,#fff 48%,#f2a9b6 50%);border-radius:5px}
+[data-app=journal] .heuteknopf{border:1.5px solid #2e2826;border-radius:16px 11px 15px 12px;padding:4px 16px 4px 12px}
+[data-app=journal] .tipp{color:#6f635e;font-size:17px;margin-top:10px}[data-app=journal] .tipp.gross{font-size:20px;text-align:center;margin:10px 0 24px}
+
+/* Gewohnheiten */
+[data-app=journal] .gzeilen{display:grid;gap:18px;margin-top:6px}[data-app=journal] .gname{display:flex;align-items:baseline;justify-content:space-between;gap:10px;border:1.3px solid #2e2826;border-bottom:0;padding:5px 10px;font-size:20px;overflow-wrap:anywhere}[data-app=journal] .gname small{color:#6f635e;font-size:15px;flex:none}
+[data-app=journal] .gtage{grid-template-columns:repeat(11,1fr);gap:0}[data-app=journal] .gtage button{height:34px}
+
+/* Meilensteine */
+[data-app=journal] .startziel{display:flex;flex-wrap:wrap;gap:4px 26px;font-size:20px;margin:2px 0 16px}[data-app=journal] .startziel b{font-weight:400;border-bottom:1.5px solid #2e2826;padding:0 8px}
+[data-app=journal] .mfelder{display:grid;grid-template-columns:repeat(4,1fr);gap:18px 0}[data-app=journal] .mfelder.lang{grid-template-columns:repeat(3,1fr)}
+[data-app=journal] .mfelder>span{display:flex;align-items:center;justify-content:flex-end}[data-app=journal] .mfelder button{flex:0 0 calc(100% - 23px);min-height:44px;border:2.2px solid #2e2826;font-size:19px;border-radius:3px 5px 4px 6px;padding:0 1px}[data-app=journal] .mfelder>span:nth-child(3n) button{transform:rotate(-.8deg);border-radius:5px 3px 6px 3px}[data-app=journal] .mfelder>span:nth-child(4n+2) button{transform:rotate(.7deg)}
+[data-app=journal] .pf{width:19px;height:19px;margin:0 2px;flex:none;fill:none;stroke:#2e2826;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}[data-app=journal] .pf .eck{display:none}
+@media(max-width:699px){[data-app=journal] .mfelder:not(.lang)>span:nth-child(4n+1) .ger,[data-app=journal] .mfelder.lang>span:nth-child(3n+1) .ger{display:none}[data-app=journal] .mfelder:not(.lang)>span:nth-child(4n+1) .eck,[data-app=journal] .mfelder.lang>span:nth-child(3n+1) .eck{display:inline}}
+[data-app=journal] .stand{text-align:center;font-size:20px;margin-top:22px}[data-app=journal] .stand.lettering{font-size:30px;color:#b8475d}
+
+/* Freie Seite und Inhalt */
+[data-app=journal] .ftext{white-space:pre-wrap;font-size:20px;line-height:27px;overflow-wrap:anywhere}[data-app=journal] .fliste{display:grid;margin-top:12px}[data-app=journal] .fliste button{display:flex;align-items:center;gap:12px;min-height:44px;text-align:left;font-size:20px}[data-app=journal] .fliste i{width:22px;height:22px;border:1.8px solid #2e2826;border-radius:4px 3px 5px 3px;flex:none}[data-app=journal] .fliste span{overflow-wrap:anywhere}[data-app=journal] .fliste [aria-pressed=true] span{text-decoration:line-through;text-decoration-color:#b8475d}
+[data-app=journal] .inhalt{display:grid;margin-bottom:18px}[data-app=journal] .inhalt button{display:flex;align-items:center;gap:10px;min-height:50px;font-size:21px;text-align:left}[data-app=journal] .inhalt .i{width:22px;stroke-width:1.5}[data-app=journal] .inhalt span{overflow-wrap:anywhere}[data-app=journal] .inhalt i{flex:1 1 14px;border-bottom:2px dotted #a89a92;margin-top:10px}[data-app=journal] .inhalt b{font-weight:400}
+[data-app=journal] .neuknopf{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:54px;border:2px solid #2e2826;border-radius:18px 12px 20px 13px;font-size:21px;background:#f8dfe2}
+
+/* Sticker */
+[data-app=journal] .st{position:absolute;aspect-ratio:1;pointer-events:none}[data-app=journal] .kleben .st{pointer-events:auto;touch-action:none;cursor:grab}[data-app=journal] .kleben .st::before{content:"";position:absolute;inset:-5px}[data-app=journal] .kleben .st.an{outline:2px dashed #b8475d;outline-offset:4px;border-radius:6px;z-index:2}
+[data-app=journal] .kleben .papier button{pointer-events:none}
+
+/* Leiste unten */
+[data-app=journal] .jleiste{display:grid;grid-template-columns:repeat(6,1fr);background:var(--bar);border-top:1px solid var(--line);padding:5px max(6px,calc(50vw - 340px)) calc(5px + env(safe-area-inset-bottom));flex:none}
+[data-app=journal] .jleiste button{display:grid;justify-items:center;align-content:center;gap:2px;min-height:50px;font-size:13px;color:var(--soft)}[data-app=journal] .jleiste button:disabled{opacity:.3}[data-app=journal] .jleiste [data-l=neu],[data-app=journal] .jleiste [data-l=fertig]{color:var(--rose);font-weight:600}
+
+/* Fenster */
+[data-app=journal] .mini{flex:none!important;width:42px;height:42px;padding:4px;border-radius:12px;background:#fffefb}
+[data-app=journal] .jform .zeile{padding:6px 8px 6px 14px}[data-app=journal] .row.zeile input{flex:1;max-width:none;text-align:left;color:var(--ink);min-height:42px}
+[data-app=journal] .tupfer,[data-app=journal] .palette button{width:34px;height:34px;border-radius:50%;background:var(--f);border:2px solid var(--card);box-shadow:0 0 0 1.5px #0003;flex:none!important}[data-app=journal] .tupfer{position:relative}[data-app=journal] .tupfer::after{content:"";position:absolute;inset:-7px}
+[data-app=journal] .weg{width:44px;height:44px;display:grid;place-items:center;color:var(--soft);flex:none}[data-app=journal] .weg .i{width:18px}
+[data-app=journal] .palette{display:flex;flex-wrap:wrap;gap:12px;padding:10px 14px 14px}[data-app=journal] .palette button{width:38px;height:38px}[data-app=journal] .palette [aria-pressed=true]{box-shadow:0 0 0 3px var(--ink)}[data-app=journal] .palette .bunt{background:conic-gradient(#ee6a6d,#f7d63f,#3dbb93,#5fb6e4,#a999e6,#ee6a6d)}
+[data-app=journal] .sheet.papier{background-color:#fffefb}[data-app=journal] .sheet.papier .round{background:#f6ece6}[data-app=journal] .mgross{grid-template-columns:repeat(7,1fr);grid-auto-rows:46px;gap:0;margin-top:12px}[data-app=journal] .mgross span{align-self:center;text-align:center;font-size:17px}[data-app=journal] .mgross button{font-size:20px}
+
+@media(min-width:700px){
+  [data-app=journal] .jbuch{padding:20px 20px 20px 14px}[data-app=journal] .blatt>.papier{padding:16px 34px 40px 58px;font-size:20px}[data-app=journal] .kopfzeile{min-height:15cqw}
+  [data-app=journal] .jspalten{display:grid;grid-template-columns:1fr 190px;gap:12px 28px}[data-app=journal] .jraster{grid-auto-rows:clamp(23px,calc((100dvh - 410px)/32),34px);grid-template-columns:28px repeat(12,1fr)}[data-app=journal] .tnr{font-size:18px;align-self:center}[data-app=journal] .jneben{order:0;padding-top:26px;flex-direction:column;align-items:flex-start;align-self:start;gap:10px}
+  [data-app=journal] .gzeilen section{display:grid;grid-template-columns:1fr 2.1fr;gap:18px}[data-app=journal] .gname{flex-direction:column;align-items:center;justify-content:center;gap:2px;border-bottom:1.3px solid #2e2826;text-align:center}
+  [data-app=journal] .mfelder,[data-app=journal] .mfelder.lang{grid-template-columns:repeat(6,1fr);gap:24px 0}
+  [data-app=journal] .mfelder>span:nth-child(6n+1) .ger{display:none!important}[data-app=journal] .mfelder>span:nth-child(6n+1) .eck{display:inline!important}
+}
