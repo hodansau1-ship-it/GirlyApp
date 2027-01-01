@@ -14,15 +14,25 @@ function head(sig, name, crc, size, off) {
   if (central) { u2(0); u2(0); u2(0); u4(0); u4(off); }
   return v;
 }
-export async function makeBackup({ entries, music, settings }, onProgress = () => {}) {
-  const files = [], meta = { app: 'mein-jahr', version: 1, created: new Date().toISOString(), settings, entries: [], music: [] };
+// Große Sammlungen werden auf mehrere Dateien verteilt, damit der Arbeitsspeicher des iPhones reicht. Jede Datei ist für sich lesbar.
+export function planBackup(entries, music, limit = 25e7) {
+  const all = [{ entries: [], music: [] }]; let sum = 0;
+  for (const [kind, list] of [['entries', entries], ['music', music]]) for (const x of list) {
+    const size = (x.size ?? 0) + (x.thumb?.size ?? 0); if (sum && sum + size > limit) { all.push({ entries: [], music: [] }); sum = 0; }
+    all.at(-1)[kind].push(x); sum += size;
+  }
+  return all;
+}
+// Lässt sich eine einzelne Aufnahme nicht lesen, werden alle anderen trotzdem gesichert. `broken` nennt die Tage.
+export async function makeBackup({ entries, music, settings, created = new Date().toISOString(), part = 1, parts: total = 1 }, onProgress = () => {}) {
+  const files = [], broken = [], meta = { app: 'mein-jahr', version: 1, created, part, parts: total, settings, entries: [], music: [] };
   for (const e of entries) {
-    const { load, thumb, ...rest } = e, blob = await load(), path = `aufnahmen/${e.date}.${ext(blob)}`, tp = `vorschau/${e.date}.jpg`;
+    const { load, thumb, ...rest } = e, blob = await load().catch(x => { console.warn(x); broken.push(e.date); }); if (!blob) continue; const path = `aufnahmen/${e.date}.${ext(blob)}`, tp = `vorschau/${e.date}.jpg`;
     files.push([path, blob], [tp, thumb]); meta.entries.push({ ...rest, file: path, type: blob.type, thumb: tp });
   }
-  for (const [i, m] of music.entries()) { const { load, ...rest } = m, blob = await load(), path = `musik/${i + 1}.${ext(blob)}`; files.push([path, blob]); meta.music.push({ ...rest, file: path, type: blob.type }); }
+  for (const [i, m] of music.entries()) { const { load, ...rest } = m, blob = await load().catch(x => { console.warn(x); broken.push(m.name); }); if (!blob) continue; const path = `musik/${i + 1}.${ext(blob)}`; files.push([path, blob]); meta.music.push({ ...rest, file: path, type: blob.type }); }
+  if (broken.length && !files.length) throw new Error('Die Aufnahmen lassen sich gerade nicht lesen. Bitte schließe die App einmal ganz und versuche es noch einmal.');
   files.unshift(['daten.json', new Blob([JSON.stringify(meta)])]);
-  if (files.reduce((s, f) => s + f[1].size, 0) > 3.9e9) throw new Error('Für ein einzelnes Backup sind es zu viele Daten (über 3,9 GB).');
   const parts = [], dir = []; let off = 0;
   for (const [i, [n, b]] of files.entries()) {
     const name = enc.encode(n), crc = await crc32(b);
@@ -31,7 +41,7 @@ export async function makeBackup({ entries, music, settings }, onProgress = () =
   }
   const size = dir.reduce((s, d) => s + d.byteLength, 0), end = new DataView(new ArrayBuffer(22));
   end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, size, true); end.setUint32(16, off, true);
-  return new Blob([...parts, ...dir, end], { type: 'application/zip' });
+  return { zip: new Blob([...parts, ...dir, end], { type: 'application/zip' }), broken };
 }
 export async function readBackup(file, onProgress = () => {}) {
   const bad = () => new Error('Das ist kein vollständiges Backup von „Mein Jahr“.');
@@ -40,22 +50,24 @@ export async function readBackup(file, onProgress = () => {}) {
   const off = tail.getUint32(16, true), v = new DataView(await file.slice(off, off + tail.getUint32(12, true)).arrayBuffer()), map = new Map();
   for (let p = 0; p + 46 <= v.byteLength;) {
     if (v.getUint32(p, true) !== 0x02014b50) throw bad();
+    if (v.getUint16(p + 10, true)) throw new Error('Diese Datei wurde neu gepackt. Bitte wähle die ursprüngliche Backup-Datei.');
     const n = v.getUint16(p + 28, true), size = v.getUint32(p + 24, true), o = v.getUint32(p + 42, true), name = dec.decode(new Uint8Array(v.buffer, p + 46, n));
     const start = o + 30 + n; if (start + size > file.size) throw bad();
     map.set(name, { start, size, crc: v.getUint32(p + 16, true) }); p += 46 + n + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
   }
-  let i = 0;
+  let i = 0; const Damaged = class extends Error {};
   const get = async (name, type) => {
     const f = map.get(name); if (!f) throw bad();
-    const b = file.slice(f.start, f.start + f.size, type); if (await crc32(b) !== f.crc) throw new Error('Das Backup ist beschädigt. Es wurde nichts verändert.');
+    const b = file.slice(f.start, f.start + f.size, type); if (await crc32(b) !== f.crc) throw new Damaged('Das Backup ist beschädigt. Es wurde nichts verändert.');
     onProgress(++i, map.size); return b;
   };
   const meta = JSON.parse(await (await get('daten.json', 'application/json')).text());
   if (meta.app !== 'mein-jahr' || meta.version > 1) throw bad();
-  const entries = [], music = [];
-  for (const { file: f, type, thumb, ...e } of meta.entries) { if (!/^\d{4}-\d\d-\d\d$/.test(e.date) || !['photo', 'video'].includes(e.kind)) throw bad(); entries.push({ ...e, blob: await get(f, type), thumb: await get(thumb, 'image/jpeg') }); }
-  for (const { file: f, type, ...m } of meta.music) music.push({ ...m, blob: await get(f, type) });
-  return { entries, music, settings: meta.settings ?? {} };
+  // Eine beschädigte Aufnahme darf die übrigen nicht mitreißen. Ein defektes Vorschaubild ist kein Verlust der Aufnahme.
+  const entries = [], music = [], broken = [], part = async (name, type) => { try { return await get(name, type); } catch (e) { if (e instanceof Damaged) return null; throw e; } };
+  for (const { file: f, type, thumb, ...e } of meta.entries) { if (!/^\d{4}-\d\d-\d\d$/.test(e.date) || !['photo', 'video'].includes(e.kind)) throw bad(); const blob = await part(f, type), small = await part(thumb, 'image/jpeg'); blob ? entries.push({ ...e, blob, thumb: small }) : broken.push(e.date); }
+  for (const { file: f, type, ...m } of meta.music) { const blob = await part(f, type); blob ? music.push({ ...m, blob }) : broken.push(m.name); }
+  return { entries, music, broken, settings: meta.settings ?? {}, created: meta.created, part: meta.part ?? 1, parts: meta.parts ?? 1 };
 }
 // Termine für den Apple-Kalender: täglich zur Wunschzeit, dazu monatlich der Backup-Hinweis.
 export function reminderFile(time, appName) {

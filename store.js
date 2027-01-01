@@ -12,6 +12,12 @@ function open() {
   });
 }
 async function tx(mode, fn) {
+  try { return await once(mode, fn); } catch (e) {   // Verbindung verloren (iOS im Hintergrund): einmal neu aufbauen
+    if (!(['InvalidStateError', 'UnknownError'].includes(e?.name) || /connection/i.test(e?.message ?? ''))) throw e;
+    try { (await dbp)?.close(); } catch { /* schon getrennt */ } dbp = null; return once(mode, fn);
+  }
+}
+async function once(mode, fn) {
   const db = await open();
   return new Promise((res, rej) => {
     const t = db.transaction('parts', mode), q = fn(t.objectStore('parts'));

@@ -9,18 +9,25 @@ const upgrade = (db, from) => {   // künftige Versionen ergänzen hier Schritte
 const bytes = b => b.arrayBuffer();
 export async function openData() {
   const name = 'meinjahr';
-  const db = await new Promise((res, rej) => {
+  const connect = () => new Promise((res, rej) => {
     const r = indexedDB.open(name, VERSION);
     r.onupgradeneeded = e => upgrade(r.result, e.oldVersion);
-    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    r.onsuccess = () => { const c = r.result; c.onversionchange = () => c.close(); res(c); }; r.onerror = () => rej(r.error);
     r.onblocked = () => rej(new Error('Die App ist noch in einem anderen Fenster offen'));
   });
-  db.onversionchange = () => db.close();
-  const run = (stores, mode, fn) => new Promise((res, rej) => {
+  let db = await connect();
+  const once = (stores, mode, fn) => new Promise((res, rej) => {
     let out, t; const bad = () => rej(t.error ?? new Error('Speichern fehlgeschlagen'));
     t = db.transaction(stores, mode); t.oncomplete = () => res(out); t.onerror = t.onabort = bad;
     try { fn(n => t.objectStore(n), q => { q.onsuccess = () => { out = q.result; }; }); } catch (e) { try { t.abort(); } catch { /* schon beendet */ } rej(e); }
   });
+  // iOS trennt die Verbindung manchmal, wenn die App länger im Hintergrund war. Dann wird sie einmal neu aufgebaut.
+  const run = async (...a) => {
+    for (let n = 0; ; n++) try { db ??= await connect(); return await once(...a); } catch (e) {
+      if (n || !(['InvalidStateError', 'UnknownError'].includes(e?.name) || /connection/i.test(e?.message ?? ''))) throw e;
+      try { db?.close(); } catch { /* schon getrennt */ } db = null;
+    }
+  };
   const raw = s => run([s], 'readonly', (o, k) => k(o(s).getAll()));
   const d = {
     entries: async () => (await raw('entries')).map(e => ({ ...e, thumb: new Blob([e.thumb], { type: 'image/jpeg' }) })),

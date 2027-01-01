@@ -231,7 +231,7 @@ class Sound {
 
 async function* mixAudio(tl, music, s, signal) {
   const D = tl.duration, sounds = [], plan = [];
-  for (const m of music) { const x = await guard(new Sound(await m.load()).open(), 40000, 'Ein Musiktitel lässt sich nicht lesen'); if (x.duration > .05) sounds.push(x); }
+  for (const m of music) { let x; try { x = await guard(new Sound(await m.load()).open(), 40000, 'keine Antwort'); } catch (e) { sounds.forEach(y => y.close()); throw new Error(`Das Lied „${m.name ?? ''}“ lässt sich nicht lesen. Entferne es unter „Musik“ und versuche es noch einmal. (${e?.name ?? ''})`); } if (x.duration > .05) sounds.push(x); }
   if (sounds.length) for (let t = 0, i = 0; t < D; i++) { const x = sounds[i % sounds.length]; plan.push({ x, at: t, dur: Math.min(x.duration, D - t), from: 0 }); t += x.duration; }
   const level = t => clamp(Math.min(s.fadeIn ? t / s.fadeIn : 1, s.fadeOut ? (D - t) / s.fadeOut : 1), 0, 1);
   const videos = s.videoVolume > 0 ? tl.clips.filter(c => c.kind === 'video') : [];

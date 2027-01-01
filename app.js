@@ -1,7 +1,7 @@
 import { openData } from './db.js';
 import { exportFilm, playPreview, buildTimeline, clearWork, support, DEFAULTS } from './engine.js';
 import { photoThumb, openVideo } from './media.js';
-import { makeBackup, readBackup, reminderFile } from './backup.js';
+import { planBackup, makeBackup, readBackup, reminderFile } from './backup.js';
 import { PUSH_URL, VERSION } from './config.js';
 import * as pin from './pin.js';
 import * as push from './push.js';
@@ -38,18 +38,21 @@ const ask = ({ title, text = '', ok, no = 'Abbrechen', danger }) => new Promise(
   const l = layer(`<div class="sheet"><h2>${esc(title)}</h2><p class="soft" style="margin-top:8px">${esc(text)}</p><div class="stack"><button class="btn ${danger ? 'danger' : 'main'}" data-y>${esc(ok)}</button>${no ? `<button class="btn" data-n>${esc(no)}</button>` : ''}</div></div>`, 'layer', title);
   const end = v => { l.remove(); res(v); }; $('[data-y]', l).onclick = () => end(true); if (no) $('[data-n]', l).onclick = () => end(false); l.onclick = e => { if (e.target === l && no) end(false); };
 });
-const fail = (title, e) => { console.error(e); return ask({ title, text: e?.name === 'QuotaExceededError' ? 'Auf dem Gerät ist nicht genug Speicherplatz frei. Deine bisherigen Erinnerungen sind unverändert.' : e?.message ?? String(e), ok: 'Verstanden', no: '' }); };
+// Meldungen des Browsers sind englisch und technisch. Sie werden durch einen verständlichen Satz ersetzt.
+const words = e => e?.name === 'QuotaExceededError' ? 'Auf dem Gerät ist nicht genug Speicherplatz frei. Deine bisherigen Erinnerungen sind unverändert.' : e instanceof DOMException || e instanceof TypeError ? `Das Gerät hat den Vorgang abgebrochen. Bitte schließe die App einmal ganz und versuche es noch einmal. Bereits gespeicherte Erinnerungen bleiben erhalten. (${e.name})` : e?.message ?? String(e);
+const fail = (title, e) => { console.error(e); return ask({ title, text: words(e), ok: 'Verstanden', no: '' }); };
 function busy(title) { const l = layer(`<div class="sheet"><h2>${esc(title)}</h2><p class="big">0 %</p><progress max="1" value="0" style="width:100%"></progress><p class="soft small" style="margin-top:14px;text-align:center">Bitte lass die App geöffnet.</p></div>`, 'layer', title); return { set: p => { $('.big', l).textContent = `${Math.floor(p * 100)} %`; $('progress', l).value = p; }, end: () => l.remove() }; }
 let downloads = null; const ready = (async () => { try { downloads = await window.claude?.use?.('downloads') ?? null; } catch { /* ohne Vorschau-Umgebung */ } })();
+// Ergebnis: true = übergeben, false = abgebrochen, null = ungewiss (Teilen ging nicht, Ersatzweg über einen Download).
 async function deliver(blob, filename) {
   if (window.claude && !downloads) await Promise.race([ready, new Promise(r => setTimeout(r, 4000))]);
   if (downloads) {
     try { await downloads.save({ filename, data: blob }); return true; }
     catch (e) { if (e.code === 'declined') return false; throw new Error(e.code === 'too_large' ? 'Die Datei ist für die Vorschau zu groß. Wähle 720p oder einen kürzeren Zeitraum.' : e.code === 'rate_limited' ? 'Es ist noch ein anderes Speichern-Fenster offen. Bitte versuche es gleich noch einmal.' : 'Speichern ist in dieser Ansicht nicht möglich. Öffne die Vorschau bitte in der Claude-App oder in Safari. (' + (e.code ?? e.message) + ')'); }
   }
-  const file = new File([blob], filename, { type: blob.type });
-  if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); return true; } catch (e) { if (e.name === 'AbortError') return false; console.warn(e); } }
-  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: filename }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4); return true;
+  const file = new File([blob], filename, { type: blob.type }); let sure = true;
+  if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); return true; } catch (e) { if (e.name === 'AbortError') return false; console.warn(e); sure = null; } }
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: filename }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4); return sure;
 }
 
 // ---------- Daten ----------
@@ -108,7 +111,7 @@ const pages = {
     const pct = v => `${Math.round(v * 100)} %`;
     return `<div class="page film"><header><h1>Mein Film</h1></header><div class="left"><div class="reel" id="reel">${sel.items.length ? `<img src="${thumb(S.entries.get(sel.items[0].date))}" alt=""><button class="play" data-act="preview" aria-label="Vorschau abspielen"><span>${ic('play')}</span></button>` : ''}</div>
     <p style="text-align:center"><b>${esc(sel.settings.title)}</b><br><span class="soft small">${tl ? `${sel.items.length} ${sel.items.length === 1 ? 'Erinnerung' : 'Erinnerungen'}, etwa ${mins(tl.duration)} Minuten` : 'In diesem Zeitraum gibt es noch keine Erinnerungen.'}</span></p>
-    <div class="stack" style="margin-top:16px"><button class="btn main" data-act="export" ${tl ? '' : 'disabled'}>${ic('film')}Film erstellen</button></div>${S.open ? '<p class="note">Dein letzter Film wurde unterbrochen. Wenn du nichts änderst, geht es beim Erstellen dort weiter.</p>' : ''}</div>
+    <div class="stack" style="margin-top:16px"><button class="btn main" data-act="export" ${tl ? '' : 'disabled'}>${ic('film')}Film erstellen</button></div>${S.open ? '<p class="note">Dein letzter Film wurde unterbrochen oder noch nicht gesichert. Wenn du nichts änderst, geht es beim Erstellen dort weiter.</p>' : ''}</div>
     <div><h2 class="sec">Zeitraum</h2><div class="list seg">${[['jahr', 'Jahr'], ['monat', 'Monat'], ['frei', 'Eigener']].map(([k, l]) => `<button data-act="range" data-k="${k}" aria-pressed="${r.kind === k}">${l}</button>`).join('')}</div>
     <div class="card list">${r.kind === 'frei' ? `<label class="row"><span>Von</span><input type="date" data-range="from" value="${sel.from}"></label><label class="row"><span>Bis</span><input type="date" data-range="to" value="${sel.to}"></label>` : `<label class="row"><span>Jahr</span><select data-range="year">${years.map(y => `<option ${y === sel.year ? 'selected' : ''}>${y}</option>`).join('')}</select></label>${r.kind === 'monat' ? `<label class="row"><span>Monat</span><select data-range="month">${MON.map((m, i) => `<option value="${i + 1}" ${i + 1 === sel.month ? 'selected' : ''}>${m}</option>`).join('')}</select></label>` : ''}`}</div>
     <h2 class="sec">Musik</h2><div class="card list">${S.music.map((m, i) => `<div class="row">${ic('note')}<span style="overflow-wrap:anywhere">${esc(m.name)}<small>${mins(m.duration)} Minuten</small></span><button class="round" style="box-shadow:none" data-act="listen" data-id="${m.id}" aria-label="Anhören">${ic('play')}</button>${i ? `<button class="round" style="box-shadow:none" data-act="music-up" data-id="${m.id}" aria-label="Weiter nach vorn">${ic('up')}</button>` : ''}<button class="round" style="box-shadow:none" data-act="music-del" data-id="${m.id}" aria-label="Entfernen">${ic('x')}</button></div>`).join('')}<button class="row" data-act="music-add">${ic('note')}<span style="color:var(--rose);font-weight:600">Musik hinzufügen<small style="font-weight:400">${S.music.length ? 'Die Titel laufen nacheinander und wiederholen sich bei Bedarf.' : 'Ruhige Melodien oder eigene Dateien'}</small></span></button></div>
@@ -149,23 +152,23 @@ function jump() {
 
 // ---------- Aufnehmen und bearbeiten ----------
 let target = null;
-function pick(src, date) { target = date; const i = $('#pick-' + src); i.value = ''; i.click(); }
-for (const s of ['photo', 'video', 'library']) $('#pick-' + s).addEventListener('change', e => { const f = e.target.files[0]; if (f) editor({ date: target ?? today(), file: f }); });
-function chooser(date) {
+function pick(src, date, note) { target = { date, note }; const i = $('#pick-' + src); i.value = ''; i.click(); }
+for (const s of ['photo', 'video', 'library']) $('#pick-' + s).addEventListener('change', e => { const f = e.target.files[0]; if (f) editor({ date: target?.date ?? today(), note: target?.note, file: f }).catch(x => fail('Das hat leider nicht geklappt', x)); });
+function chooser(date, note) {
   const l = layer(`<div class="sheet"><h2>${wday(date)}, ${long(date)}</h2><div class="stack"><button class="btn main" data-s="library">${ic('photos')}Aus der Mediathek wählen</button><button class="btn" data-s="photo">${ic('cam')}Foto aufnehmen</button><button class="btn" data-s="video">${ic('video')}Video aufnehmen</button><button class="btn plain" data-x>Abbrechen</button></div></div>`, 'layer', 'Tag nachtragen');
-  l.onclick = e => { const b = e.target.closest('[data-s]'); if (b) pick(b.dataset.s, date); if (b || e.target === l || e.target.closest('[data-x]')) l.remove(); };
+  l.onclick = e => { const b = e.target.closest('[data-s]'); if (b) pick(b.dataset.s, date, note); if (b || e.target === l || e.target.closest('[data-x]')) l.remove(); };
 }
-async function editor({ date, file, entry }) {
+async function editor({ date, file, entry, note = entry?.note }) {
   if (file?.size > 4e8) return fail('Dieses Video ist zu groß', new Error(`Es hat ${mb(file.size)}. Bitte kürze es zuerst in der Fotos-App auf wenige Sekunden.`));
   const blob = file ?? await entry.load(), isVideo = entry ? entry.kind === 'video' : file.type.startsWith('video') || /\.(mov|mp4|m4v)$/i.test(file.name), url = URL.createObjectURL(blob), old = entry?.date;
   const l = layer(`<div class="sheet"><div class="bar"><h2>${entry ? 'Erinnerung bearbeiten' : 'Dein Moment'}</h2><button class="round" data-x aria-label="Schließen">${ic('x')}</button></div><div class="frame">${isVideo ? `<video src="${url}#t=0.01" muted playsinline preload="auto"></video>` : `<img src="${url}" alt="Vorschau">`}</div>
     ${isVideo ? `<div class="strip" id="strip"><i></i></div><input type="range" id="from" min="0" value="0" step=".05" aria-label="Beginn des Ausschnitts"><div class="seg" id="len">${[1, 1.5, 2].map(v => `<button data-v="${v}">${String(v).replace('.', ',')} Sek.</button>`).join('')}</div>` : ''}
-    <textarea maxlength="200" placeholder="Was macht diesen Moment besonders? (freiwillig)" aria-label="Notiz">${esc(entry?.note)}</textarea>
+    <textarea maxlength="200" placeholder="Was macht diesen Moment besonders? (freiwillig)" aria-label="Notiz">${esc(note)}</textarea>
     <div class="card list"><label class="row"><span>Tag</span><input type="date" id="day" value="${date}" max="${today()}"></label></div>
     <div class="stack"><button class="btn main" data-save disabled>Einen Moment …</button>${entry ? `<button class="btn" data-rep>${ic('photos')}Aufnahme ersetzen</button>` : ''}</div></div>`, 'layer', 'Erinnerung');
   let vid, start = entry?.start ?? 0, secs = entry?.seconds ?? 2, closed = false; const v = $('video', l), save = $('[data-save]', l);
   const close = () => { closed = true; l.remove(); vid?.close(); URL.revokeObjectURL(url); };
-  $('[data-x]', l).onclick = close; if (entry) $('[data-rep]', l).onclick = () => { close(); chooser(date); };
+  $('[data-x]', l).onclick = close; if (entry) $('[data-rep]', l).onclick = () => { const text = $('textarea', l).value; close(); chooser(date, text); };
   let small = entry?.thumb;
   try {
     if (isVideo) {
@@ -182,6 +185,7 @@ async function editor({ date, file, entry }) {
   if (closed) return; save.disabled = false; save.textContent = 'Speichern';
   save.onclick = async () => {
     const day = $('#day', l).value; if (!day || day > today()) return toast('Bitte wähle einen Tag, der nicht in der Zukunft liegt.');
+    try { await reload(); } catch (e) { return fail('Speichern hat nicht geklappt', e); }   // Stand prüfen, falls die App noch in einem zweiten Fenster offen ist
     if (S.entries.has(day) && day !== old && !await ask({ title: 'Diesen Tag ersetzen?', text: `Am ${long(day)} gibt es schon eine Erinnerung. Pro Tag ist eine möglich.`, ok: 'Ersetzen', danger: true })) return;
     save.disabled = true; save.textContent = 'Wird gespeichert …';
     try {
@@ -202,7 +206,7 @@ function viewer(date) {
   const t = $('.track', l), sl = $$('.slidep', l), drop = i => { URL.revokeObjectURL(live.get(i)); live.delete(i); $$('.bg,.fg', sl[i]).forEach(n => { n.pause?.(); n.remove(); }); };
   const show = async i => {
     cur = i; for (const k of [...live.keys()]) if (Math.abs(k - i) > 1) drop(k);
-    for (const k of [i, i - 1, i + 1]) if (list[k] && !live.has(k)) { const e = list[k]; live.set(k, ''); const b = await e.load().catch(() => e.thumb); if (!live.has(k) || !l.isConnected) continue; const u = URL.createObjectURL(b); live.set(k, u);
+    for (const k of [i, i - 1, i + 1]) if (list[k] && !live.has(k)) { const e = list[k]; live.set(k, ''); const b = await e.load().catch(() => e.thumb); if (live.get(k) !== '' || !l.isConnected) continue; const u = URL.createObjectURL(b); live.set(k, u);
       sl[k].insertAdjacentHTML('afterbegin', `<img class="bg" src="${thumb(e)}" alt="">${e.kind === 'video' ? `<video class="fg" src="${u}#t=${e.start || .01}" playsinline muted preload="auto"></video>` : `<img class="fg" src="${u}" alt="">`}`);
       const v = $('video', sl[k]); if (v) { v.ontimeupdate = () => { if (v.currentTime >= e.start + e.seconds) v.currentTime = e.start; }; v.onended = () => { v.currentTime = e.start; v.play().catch(() => {}); }; } }
     for (const k of live.keys()) { const v = $('video', sl[k]); if (v) { v.muted = !sound; k === i ? v.play().catch(() => {}) : v.pause(); } } $('[data-snd]', l).hidden = list[i].kind !== 'video';
@@ -213,8 +217,8 @@ function viewer(date) {
   l.shut = () => { for (const k of [...live.keys()]) drop(k); removeEventListener('keydown', key); removeEventListener('resize', size); l.remove(); };
   l.onclick = async ev => {
     const b = ev.target.closest('button'); if (!b) return; if ('x' in b.dataset) l.shut(); if (b.dataset.go) go(+b.dataset.go);
-    if ('snd' in b.dataset) { sound = !sound; b.innerHTML = ic(sound ? 'sound' : 'mute'); show(cur); } if ('e' in b.dataset) editor({ date: list[cur].date, entry: list[cur] });
-    if ('del' in b.dataset && await ask({ title: 'Diese Erinnerung löschen?', text: `${long(list[cur].date)}. Das lässt sich nicht rückgängig machen.`, ok: 'Endgültig löschen', danger: true })) { const d = list[cur].date; await S.data.delEntry(d); S.entries.delete(d); forget(d); l.shut(); draw(true); toast('Gelöscht'); }
+    if ('snd' in b.dataset) { sound = !sound; b.innerHTML = ic(sound ? 'sound' : 'mute'); show(cur); } if ('e' in b.dataset) editor({ date: list[cur].date, entry: list[cur] }).catch(x => fail('Diese Aufnahme lässt sich nicht öffnen', x));
+    if ('del' in b.dataset && await ask({ title: 'Diese Erinnerung löschen?', text: `${long(list[cur].date)}. Das lässt sich nicht rückgängig machen.`, ok: 'Endgültig löschen', danger: true })) { const d = list[cur].date; try { await S.data.delEntry(d); } catch (x) { return fail('Löschen hat nicht geklappt', x); } S.entries.delete(d); forget(d); l.shut(); draw(true); toast('Gelöscht'); }
   };
 }
 
@@ -243,7 +247,7 @@ async function makeFilm() {
       if (p.phase === 'ton') return void ($('#eta', l).textContent = 'Musik und Ton werden hinzugefügt …'); if (!t0) { t0 = performance.now(); f0 = p.done; } const n = p.done - f0, s = (performance.now() - t0) / 1e3;
       if (n > 60 && !ctl.signal.aborted) { const rest = s / n * (p.total - p.done); $('#eta', l).textContent = rest < 60 ? 'Noch weniger als eine Minute' : `Noch etwa ${Math.ceil(rest / 60)} Minuten`; }
     } });
-    S.open = false; await S.data.setMeta('open', false); l.remove(); result(blob, stats, sel);
+    l.remove(); result(blob, stats, sel);
   } catch (e) { l.remove(); draw(true); if (e.name === 'AbortError') toast('Angehalten. Du kannst später weitermachen.'); else trouble(e, sel); }
   finally { clearInterval(slow); document.removeEventListener('visibilitychange', wake); lock?.release?.().catch(() => {}); }
 }
@@ -258,7 +262,7 @@ function result(blob, st, sel) {
   const url = URL.createObjectURL(blob), name = `${sel.settings.title.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'Mein Film'}.mp4`; let saved = false;
   const l = layer(`<div class="sheet result"><div class="bar"><h2>Dein Film ist fertig</h2><button class="round" data-x aria-label="Schließen">${ic('x')}</button></div><video src="${url}" controls playsinline></video><p class="soft small" style="margin-top:10px">${mins(st.duration)} Minuten, ${mb(blob.size)}, in ${mins(st.totalMs / 1e3)} Minuten erstellt${st.retries ? `, ${st.retries} ${st.retries === 1 ? 'Abschnitt' : 'Abschnitte'} wiederholt` : ''}${st.reduced ? '. Full HD war auf diesem Gerät nicht möglich, deshalb ist der Film in 720p.' : ''}</p>${st.skipped.length ? `<p class="note">${st.skipped.length} ${st.skipped.length === 1 ? 'Aufnahme konnte' : 'Aufnahmen konnten'} nicht gelesen werden und ${st.skipped.length === 1 ? 'erscheint' : 'erscheinen'} nur als Standbild: ${st.skipped.map(s => long(s.split(':')[0])).join(', ')}</p>` : ''}<div class="stack"><button class="btn main" data-s>${ic('share')}Sichern oder teilen</button></div></div>`, 'layer', 'Fertiger Film');
   $('[data-s]', l).onclick = async () => { try { if (await deliver(blob, name)) saved = true; } catch (e) { fail('Der Film wurde nicht gesichert', e); } };
-  $('[data-x]', l).onclick = async () => { if (!saved && !await ask({ title: 'Ohne Sichern schließen?', text: 'Der fertige Film wird dann verworfen. Deine Erinnerungen bleiben erhalten.', ok: 'Schließen', no: 'Zurück' })) return; l.remove(); URL.revokeObjectURL(url); clearWork(); draw(true); };
+  $('[data-x]', l).onclick = async () => { if (!saved && !await ask({ title: 'Ohne Sichern schließen?', text: 'Der fertige Film wird dann verworfen. Deine Erinnerungen bleiben erhalten.', ok: 'Schließen', no: 'Zurück' })) return; l.remove(); URL.revokeObjectURL(url); S.open = false; await S.data.setMeta('open', false).catch(() => {}); clearWork().catch(() => {}); draw(true); };
 }
 let player; function stopListen() { if (player) { player.pause(); URL.revokeObjectURL(player.src); player = null; $$('[data-act=listen]').forEach(b => { b.innerHTML = ic('play'); }); } }
 const TUNES = [['morgenlicht', 'Morgenlicht', 'Klavier, warm und ruhig'], ['sommerabend', 'Sommerabend', 'Gezupfte Gitarre'], ['spieluhr', 'Spieluhr', 'Zart und verträumt'], ['wellen', 'Wellen', 'Sanfte Klangflächen mit Klavier'], ['schneeflocken', 'Schneeflocken', 'Helle Glocken, sehr leise']];
@@ -286,20 +290,45 @@ $('#pick-music').addEventListener('change', async e => {
 });
 
 // ---------- Sicherung ----------
+const names = list => list.map(x => /^\d{4}-\d\d-\d\d$/.test(x) ? long(x) : `„${x}“`).join(', '), count = n => `${n} ${n === 1 ? 'Erinnerung' : 'Erinnerungen'}`;
 $('#pick-backup').addEventListener('change', async e => {
-  const f = e.target.files[0]; if (!f) return; const b = busy('Backup wird geprüft');
-  try { const r = await readBackup(f, (i, n) => b.set(i / n)), neu = r.entries.filter(x => !S.entries.has(x.date)), mus = r.music.filter(x => !S.music.some(m => m.id === x.id)); b.end();
-    if (!await ask({ title: 'Backup einlesen?', text: `${r.entries.length} Erinnerungen gefunden, ${neu.length} davon fehlen hier und werden ergänzt. Vorhandene Tage bleiben unverändert.`, ok: 'Ergänzen' })) return;
-    for (const x of neu) await S.data.putEntry(x); for (const x of mus) await S.data.putMusic(x); if (!S.set.name) await S.data.setMeta('settings', { ...S.set, ...r.settings }); await load(); draw(); toast(`${neu.length} Erinnerungen ergänzt`);
-  } catch (x) { b.end(); fail('Backup nicht eingelesen', x); }
+  const fs = [...e.target.files]; if (!fs.length) return; let b = busy('Backup wird geprüft'), done = 0, neu = [];
+  try {
+    const all = []; for (const [k, f] of fs.entries()) all.push(await readBackup(f, (i, n) => b.set((k + i / n) / fs.length))); b.end();
+    const days = new Map(), songs = new Map(); let set = {}; all.sort((x, y) => (x.created ?? '') < (y.created ?? '') ? -1 : 1);
+    for (const r of all) { for (const x of r.entries) if (!((days.get(x.date)?.updated ?? 0) > (x.updated ?? 0))) days.set(x.date, x); for (const m of r.music) songs.set(m.id, m); set = r.settings; }
+    const empty = !S.entries.size, lost = [...new Set(all.flatMap(r => r.broken))].filter(x => !days.has(x)), mus = [...songs.values()].filter(x => !S.music.some(m => m.id === x.id)); neu = [...days.values()].filter(x => !S.entries.has(x.date));
+    const gaps = [...new Set(all.map(r => r.created))].map(c => { const g = all.filter(r => r.created === c), have = new Set(g.map(r => r.part)); return Array.from({ length: g[0].parts }, (_, i) => i + 1).filter(i => !have.has(i)); }).flat();
+    const text = `${days.size} Erinnerungen gefunden, ${neu.length} davon fehlen hier und werden ergänzt. Vorhandene Tage bleiben unverändert.${gaps.length ? ` Achtung: Zu diesem Backup ${gaps.length === 1 ? 'fehlt noch' : 'fehlen noch'} Teil ${gaps.join(', ')}. Du kannst alle Teile zusammen auswählen oder den Rest später einlesen.` : ''}${lost.length ? ` Beschädigt und deshalb ausgelassen: ${names(lost)}.` : ''}`;
+    if (!neu.length && !mus.length && lost.length) throw new Error(`Das Backup ist beschädigt. Nicht lesbar: ${names(lost)}. Es wurde nichts verändert.`);
+    if (!await ask({ title: 'Backup einlesen?', text, ok: 'Ergänzen' })) return;
+    b = busy('Backup wird eingelesen');
+    for (const x of neu) { x.thumb ??= x.kind === 'photo' ? await photoThumb(x.blob) : await openVideo(x.blob).then(async v => { try { return await v.thumb(x.start ?? 0); } finally { v.close(); } }); await S.data.putEntry(x); b.set(++done / neu.length); }
+    for (const x of mus) await S.data.putMusic(x);
+    if (empty || !S.set.name) await S.data.setMeta('settings', { ...S.set, ...set, name: S.set.name || set.name || '' });
+    b.end(); await load(); draw(); toast(`${count(done)} ergänzt`);
+  } catch (x) {
+    b.end(); if (done) await load().then(() => draw()).catch(() => {});   // Bereits Ergänztes sofort zeigen
+    console.error(x); fail('Backup nicht vollständig eingelesen', new Error(`${done ? `${done} von ${neu.length} Erinnerungen wurden ergänzt. Lies das Backup später noch einmal ein, der Rest kommt dann dazu. ` : ''}${words(x)}`));
+  }
 });
 async function backup() {
-  if (!S.entries.size) return toast('Es gibt noch keine Erinnerungen zum Sichern.'); const b = busy('Backup wird erstellt'); let zip;
-  try { zip = await makeBackup({ entries: sorted(), music: S.music, settings: S.set }, (i, n) => b.set(i / n)); } catch (e) { b.end(); return fail('Backup nicht erstellt', e); } b.end();
-  // Ein eigener Fingertipp ist nötig, damit iOS das Teilen-Menü öffnet.
-  if (await ask({ title: 'Backup ist bereit', text: `${S.entries.size} Erinnerungen, ${mb(zip.size)}. Wähle gleich „In Dateien sichern“.`, ok: 'In Dateien sichern' })) try { if (await deliver(zip, `Mein-Jahr-Backup-${toIso(new Date())}.zip`)) { S.lastBackup = toIso(new Date()); await S.data.setMeta('backup', S.lastBackup); draw(true); } } catch (e) { fail('Backup nicht gesichert', e); }
+  if (!S.entries.size) return toast('Es gibt noch keine Erinnerungen zum Sichern.');
+  const plan = planBackup(sorted(), S.music), parts = plan.length, created = new Date().toISOString(), day = toIso(new Date()), broken = [];
+  for (const [i, p] of plan.entries()) {
+    const which = parts > 1 ? `Teil ${i + 1} von ${parts}` : '', b = busy(which ? `Backup, ${which}` : 'Backup wird erstellt'); let r;
+    try { r = await makeBackup({ ...p, settings: S.set, created, part: i + 1, parts }, (k, n) => b.set(k / n)); } catch (e) { b.end(); return fail('Backup nicht erstellt', e); } b.end(); broken.push(...r.broken);
+    // Ein eigener Fingertipp ist nötig, damit iOS das Teilen-Menü öffnet.
+    let ok = false; if (await ask({ title: which ? `${which} ist bereit` : 'Backup ist bereit', text: `${count(p.entries.length - r.broken.filter(x => p.entries.some(e => e.date === x)).length)}, ${mb(r.zip.size)}. Wähle gleich „In Dateien sichern“.${which ? ' Du brauchst alle Teile.' : ''}`, ok: 'In Dateien sichern' })) {
+      try { ok = await deliver(r.zip, `Mein-Jahr-Backup-${day}${which ? `-Teil-${i + 1}-von-${parts}` : ''}.zip`); } catch (e) { return fail('Backup nicht gesichert', e); }
+      if (ok === null) ok = await ask({ title: 'Ist die Datei angekommen?', text: 'Das Teilen-Menü ließ sich nicht öffnen. Schau bitte in der Dateien-App nach, ob das Backup dort liegt.', ok: 'Ja, sie ist da', no: 'Nein' });
+    }
+    if (!ok) return toast(parts > 1 ? 'Das Backup ist noch nicht vollständig.' : 'Es wurde kein Backup gesichert.');
+  }
+  S.lastBackup = day; await S.data.setMeta('backup', day); draw(true);
+  if (broken.length) await ask({ title: 'Nicht alles ließ sich sichern', text: `Diese Aufnahmen sind auf dem Gerät nicht mehr lesbar und fehlen im Backup: ${names(broken)}. Alles andere ist gesichert.`, ok: 'Verstanden', no: '' });
 }
-async function start() { await load(); S.lastBackup = await S.data.getMeta('backup'); S.open = await S.data.getMeta('open'); S.tab = 'heute'; draw(); if (!await S.data.getMeta('welcomed')) welcome(); }
+async function start() { await load(); S.lastBackup = await S.data.getMeta('backup'); S.open = await S.data.getMeta('open'); if (!S.open) clearWork().catch(() => {}); S.tab = 'heute'; draw(); if (!await S.data.getMeta('welcomed')) welcome(); }
 function welcome() {
   const l = layer(`<div>${ICON}<h1>Mein Jahr</h1><p class="soft" style="margin-top:12px">Jeden Tag ein kleiner Moment.<br>Am Ende des Jahres dein eigener Film.</p>${!PREVIEW && IOS && !INSTALLED ? `<div class="install"><b>Zuerst auf den Home-Bildschirm</b>${STEPS}</div><button class="btn plain" style="margin-top:10px" data-here>Hier nur ausprobieren</button>` : ''}<form ${!PREVIEW && IOS && !INSTALLED ? 'hidden' : ''}><label>Wie heißt du?<input class="field" id="wname" maxlength="30" autocomplete="given-name" placeholder="Dein Name" style="margin-top:6px"></label><button class="btn main">Los geht’s</button></form></div>`, 'welcome', 'Willkommen');
   const here = $('[data-here]', l); if (here) here.onclick = () => { here.remove(); $('.install', l).remove(); $('form', l).hidden = false; };
@@ -313,7 +342,7 @@ function pad(title, cancel, verify) {
     l.innerHTML = `${ICON}<h2>${title}</h2><p class="soft small" aria-live="polite"></p><div class="dots">${'<i></i>'.repeat(4)}</div><div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-n="${n}">${n}</button>`).join('')}<button class="no" data-c>${cancel ? 'Abbrechen' : 'Vergessen?'}</button><button data-n="0">0</button><button class="no" data-b aria-label="Löschen">${ic('left')}</button></div>`;
     $('#layers').after(l); const say = t => { $('p', l).textContent = t; }, show = () => $$('.dots i', l).forEach((d, i) => d.classList.toggle('on', i < v.length)), end = x => { l.remove(); res(x); };
     l.onclick = async e => {
-      const b = e.target.closest('button'); if (!b || busy) return;
+      const b = e.target.closest('button'); if (!b || (busy && !('c' in b.dataset))) return;
       if ('c' in b.dataset) { if (cancel) return end(null); const c = await codeSheet(); if (c) end('code'); return; }
       if ('b' in b.dataset) v = v.slice(0, -1); else if (v.length < 4) v += b.dataset.n; show(); if (v.length < 4) return;
       if (!verify) return setTimeout(() => end(v), 120);
@@ -332,14 +361,16 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) away 
 
 // ---------- Offline und Aktualisierung ----------
 if (!PREVIEW && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(reg => {
-  const offer = w => { if (!w || !navigator.serviceWorker.controller) return; ask({ title: 'Neue Fassung verfügbar', text: 'Die App wird kurz neu geladen. Deine Erinnerungen bleiben erhalten.', ok: 'Jetzt aktualisieren', no: 'Später' }).then(y => { if (y) { navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true }); w.postMessage('aktualisieren'); } }); };
+  // Erst fragen, wenn nichts offen ist: Ein Neustart würde eine begonnene Notiz oder einen laufenden Film unterbrechen.
+  let offered = false; const idle = () => new Promise(r => { const t = () => !S.data || $('#layers').firstChild || $('.lock') || S.preview ? setTimeout(t, 700) : r(); t(); });
+  const offer = async w => { if (!w || !navigator.serviceWorker.controller || offered) return; offered = true; await idle(); ask({ title: 'Neue Fassung verfügbar', text: 'Die App wird kurz neu geladen. Deine Erinnerungen bleiben erhalten.', ok: 'Jetzt aktualisieren', no: 'Später' }).then(y => { if (y) { navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true }); w.postMessage('aktualisieren'); } }); };
   if (reg.waiting) offer(reg.waiting); reg.addEventListener('updatefound', () => { const w = reg.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed') offer(w); }); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
 }).catch(e => console.warn(e));
 
 // ---------- Bedienung ----------
 const acts = {
-  tab: d => { S.tab = d.k; draw(); }, add: async d => pick(d.src, d.d), view: d => viewer(d.d), fill: d => chooser(d.d), month: d => shift(+d.n), jump, preview, export: makeFilm,
+  tab: d => { S.tab = d.k; draw(); }, add: d => pick(d.src, today()), view: d => viewer(d.d), fill: d => chooser(d.d), month: d => shift(+d.n), jump, preview, export: makeFilm,
   range: d => { S.range = { ...S.range, kind: d.k }; draw(true); }, 'music-add': musicSheet, listen: (d, b) => listen(d.id, b),
   'music-up': async d => { const i = S.music.findIndex(m => m.id === d.id); [S.music[i - 1], S.music[i]] = [S.music[i], S.music[i - 1]]; S.music.forEach((m, k) => { m.pos = k + 1; }); await S.data.sortMusic(S.music.map(({ load, ...m }) => m)); draw(true); },
   'music-del': async d => { const m = S.music.find(x => x.id === d.id); if (await ask({ title: 'Musik entfernen?', text: `„${m.name}“ wird aus der App entfernt. Die Originaldatei bleibt erhalten.`, ok: 'Entfernen', danger: true })) { await S.data.delMusic(d.id); S.music = S.music.filter(x => x !== m); draw(true); } },
@@ -357,13 +388,21 @@ const acts = {
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b && !b.disabled) Promise.resolve(acts[b.dataset.act](b.dataset, b)).catch(x => fail('Das hat leider nicht geklappt', x)); });
 $('#main').addEventListener('input', e => { const i = e.target; if (i.type === 'range') { const o = $('output', i.closest('label')); o.textContent = +i.value || i.dataset.film === 'musicVolume' ? `${Math.round(i.value * 100)} %` : 'Aus'; } });
+// Solange ein Feld oder die Datumsauswahl offen ist, wird die Seite nicht neu aufgebaut. Sonst schließt iOS Tastatur und Auswahl.
+const typing = i => !!i && $('#main').contains(i) && i.matches('input:not([type=checkbox]):not([type=range])'); let dirty = false, pushing;
+const settle = () => { if (!dirty || S.preview || typing(document.activeElement)) return; dirty = false; draw(true); }, lazy = () => { dirty = true; setTimeout(settle, 300); };
+$('#main').addEventListener('focusout', () => setTimeout(settle, 300));
 $('#main').addEventListener('change', async e => {
-  const i = e.target, { film, set, range } = i.dataset; if (film) { S.set.film[film] = i.type === 'checkbox' ? i.checked : film === 'hd' ? !!i.value : ['photoSeconds', 'musicVolume', 'videoVolume'].includes(film) ? +i.value : i.value; await saveSet(); draw(true); }
-  if (range) { if (!i.value) return draw(true); S.range[range] = ['year', 'month'].includes(range) ? +i.value : i.value; if (S.range.from && S.range.to && S.range.from > S.range.to) [S.range.from, S.range.to] = [S.range.to, S.range.from]; draw(true); }
-  if (set) { if (!i.value && set !== 'name') return draw(true); S.set[set] = i.value.trim(); await saveSet(); look(); draw(true); if (set === 'time' && S.push) push.update(S.set.time).catch(x => fail('Die Uhrzeit der Mitteilung wurde nicht geändert', x)); }
+  const i = e.target, { film, set, range } = i.dataset; try { if (film) { S.set.film[film] = i.type === 'checkbox' ? i.checked : film === 'hd' ? !!i.value : ['photoSeconds', 'musicVolume', 'videoVolume'].includes(film) ? +i.value : i.value; await saveSet(); typing(i) ? lazy() : draw(true); }
+  if (range) { if (!i.value) return lazy(); S.range[range] = ['year', 'month'].includes(range) ? +i.value : i.value; if (S.range.from && S.range.to && S.range.from > S.range.to) [S.range.from, S.range.to] = [S.range.to, S.range.from]; typing(i) ? lazy() : draw(true); }
+  if (set) { if (!i.value.trim() && set !== 'name') return lazy(); S.set[set] = i.value.trim(); await saveSet(); look(); typing(i) ? lazy() : draw(true); if (set === 'time' && S.push) { clearTimeout(pushing); pushing = setTimeout(() => push.update(S.set.time).catch(x => fail('Die Uhrzeit der Mitteilung wurde nicht geändert', x)), 2000); } }
+  } catch (x) { return fail('Die Einstellung wurde nicht gespeichert', x); }
   if (i.id === 'push') { i.disabled = true; try { if (i.checked) { await push.on(S.set.time); S.push = true; toast(`Du wirst täglich um ${S.set.time} Uhr erinnert.`); } else { await push.off(); S.push = false; toast('Mitteilungen sind aus.'); } } catch (x) { S.push = await push.active(); fail('Die Mitteilung wurde nicht geändert', x); } draw(true); }
 });
-let shown = ''; document.addEventListener('visibilitychange', () => { if (document.hidden) { stopPreview(); stopListen(); } else if (S.data && shown !== today() && !$('#layers').firstChild) { shown = today(); draw(true); } });
+let shown = ''; document.addEventListener('visibilitychange', () => { if (document.hidden) { stopPreview(); stopListen(); } else newDay(); });
+// Neuer Tag, auch wenn die App über Mitternacht offen bleibt
+function newDay() { if (S.data && !document.hidden && shown !== today() && ['heute', 'kalender'].includes(S.tab) && !$('#layers').firstChild) { shown = today(); draw(true); } }
+setInterval(newDay, 20000);
 
 (async () => {
   S.pin = pin.exists(); if (S.pin) await lock(); S.push = !PREVIEW && PUSH_URL ? await push.active().catch(() => false) : false;

@@ -17,8 +17,8 @@ async function send(endpoint, k, origin, now) {
   return fetch(endpoint, { method: 'POST', headers: { Authorization: `vapid t=${body}.${sig}, k=${k.pub}`, TTL: '14400', Urgency: 'normal', 'Content-Length': '0' } });
 }
 export function local(now, zone) { const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(now).map(x => [x.type, x.value])); return { day: `${p.year}-${p.month}-${p.day}`, min: +p.hour * 60 + +p.minute }; }
-// Fällig ab der Wunschzeit, höchstens eine Stunde verspätet und nur einmal am Tag.
-export function due(m, now) { const l = local(now, m.zone), [h, i] = m.time.split(':'), d = l.min - (+h * 60 + +i); return d >= 0 && d < 60 && m.last !== l.day ? l.day : null; }
+// Fällig ab der Wunschzeit, höchstens eine Stunde verspätet und nur einmal am Tag. Zählt auch über Mitternacht hinweg.
+export function due(m, now) { const l = local(now, m.zone), [h, i] = m.time.split(':'), d = (l.min - (+h * 60 + +i) + 1440) % 1440, day = local(now - d * 6e4, m.zone).day; return d < 60 && m.last !== day ? day : null; }
 export default {
   async fetch(req, env) {
     const o = req.headers.get('origin'), h = { 'Access-Control-Allow-Origin': env.ALLOWED_ORIGIN, 'Access-Control-Allow-Headers': 'content-type', Vary: 'Origin' }, out = (d, status = 200) => Response.json(d, { status, headers: h }), path = new URL(req.url).pathname;
